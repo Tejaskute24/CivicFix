@@ -438,7 +438,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* 6. Live Map Section */}
-      <section className="space-y-4">
+      <section id="live-radar" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
