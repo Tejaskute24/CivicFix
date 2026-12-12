@@ -97,6 +97,7 @@ export const AppContent: React.FC = () => {
           <LandingPage
             onOpenReportModal={() => handleNavigate('report')}
             onNavigateToAuth={() => handleNavigate('auth')}
+            onNavigate={handleNavigate}
           />
         )}
 

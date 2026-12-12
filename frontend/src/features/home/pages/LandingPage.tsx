@@ -30,6 +30,7 @@ import {
 interface LandingPageProps {
   onOpenReportModal: () => void;
   onNavigateToAuth: () => void;
+  onNavigate?: (tab: string) => void;
 }
 
 const CATEGORIES: { label: string; value: ComplaintCategory; icon: string; count: number; desc: string }[] = [
@@ -44,6 +45,7 @@ const CATEGORIES: { label: string; value: ComplaintCategory; icon: string; count
 export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenReportModal,
   onNavigateToAuth,
+  onNavigate,
 }) => {
   const [geoJsonData, setGeoJsonData] = useState<GeoJsonFeatureCollection | null>(null);
   const [clusters, setClusters] = useState<ComplaintCluster[]>([]);
@@ -97,6 +99,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           src="/hero/mumbai-hero.webp"
           alt=""
           aria-hidden="true"
+          fetchPriority="high"
+          width={2400}
+          height={1000}
           onError={(e) => {
             e.currentTarget.style.display = 'none';
           }}
@@ -195,7 +200,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => document.getElementById('live-radar')?.scrollIntoView({ behavior: 'smooth' })}
+                  onClick={() =>
+                    onNavigate
+                      ? onNavigate('map')
+                      : document.getElementById('live-radar')?.scrollIntoView({ behavior: 'smooth' })
+                  }
                   className="text-xs font-semibold text-[#0d2d52] hover:underline inline-flex items-center gap-1"
                 >
                   <span>View All</span>
@@ -226,7 +235,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       : 'Reported';
 
                     return (
-                      <div key={item.properties.clusterId || idx} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                      <div key={item.properties.id || idx} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
                           <div className="min-w-0">
@@ -438,7 +447,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* 6. Live Map Section */}
-      <section id="live-radar" className="space-y-4">
+      <section id="live-radar" className="space-y-4 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
