@@ -1,16 +1,13 @@
 // frontend/src/core/components/Navbar.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { toast } from './Toast';
 import {
-  Building2,
-  FileText,
-  ShieldAlert,
-  BarChart3,
-  LogIn,
+  Home,
+  ChevronDown,
+  AlertCircle,
+  User as UserIcon,
   LogOut,
-  PlusCircle,
-  Radar,
   Menu,
   X,
   Award,
@@ -22,13 +19,18 @@ interface NavbarProps {
   onOpenReportModal?: () => void;
 }
 
+type DropdownKey = 'services' | 'explore' | 'citizen' | null;
+
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   onOpenReportModal,
 }) => {
   const { user, logout, refreshUser } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<DropdownKey>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (user) {
@@ -36,103 +38,271 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   }, [activeTab]);
 
-  const navItem = (id: string, label: string, Icon: React.ElementType, badgeColor?: string) => {
-    const isActive = activeTab === id;
-    return (
-      <button
-        key={id}
-        onClick={() => {
-          setActiveTab(id);
-          setMobileMenuOpen(false);
-        }}
-        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-          isActive
-            ? badgeColor || 'bg-green-600 text-white shadow-sm'
-            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-        }`}
-      >
-        <Icon className="w-3.5 h-3.5" />
-        <span>{label}</span>
-      </button>
-    );
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY >= 16);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const isTranslucent = activeTab === 'landing' && !isScrolled;
+
+  const servicesItems = [
+    { id: 'report', label: 'Report an Issue' },
+    ...(user?.role === 'AUTHORITY' || user?.role === 'ADMIN'
+      ? [{ id: 'authority', label: 'Triage Queue' }]
+      : []),
+    ...(user?.role === 'ADMIN' ? [{ id: 'admin', label: 'Admin Portal' }] : []),
+  ];
+
+  const exploreItems = [
+    { id: 'map', label: 'Live Radar' },
+    { id: 'analytics', label: 'City Analytics' },
+  ];
+
+  const citizenItems = [
+    ...(user ? [{ id: 'citizen', label: 'My Complaints' }] : []),
+    ...(user?.role === 'CITIZEN' ? [{ id: 'ratna', label: 'Ratna Rewards' }] : []),
+    ...(user ? [{ id: 'settings', label: 'Settings' }] : []),
+  ];
+
+  const handleSelect = (id: string) => {
+    setActiveTab(id);
+    setOpenDropdown(null);
+    setMobileMenuOpen(false);
+  };
+
+  const handleAboutClick = () => {
+    setOpenDropdown(null);
+    setMobileMenuOpen(false);
+    if (activeTab !== 'landing') {
+      setActiveTab('landing');
+      setTimeout(() => {
+        document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    } else {
+      document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   return (
-    <header className="sticky top-0 z-[9999] w-full bg-white/95 backdrop-blur-xl border-b border-slate-200 shadow-sm">
-      <div className="h-16 max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-        {/* Brand Logo & Title */}
-        <div
-          onClick={() => setActiveTab('landing')}
-          className="flex items-center gap-3 cursor-pointer group shrink-0"
-        >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-green-700 to-green-500 text-white flex items-center justify-center font-black shadow-md shadow-green-600/20 group-hover:scale-105 transition-transform">
-            <Building2 className="w-5 h-5" />
+    <header
+      ref={navRef}
+      className={`w-full z-[9999] transition-all duration-200 ${
+        isTranslucent
+          ? 'fixed top-0 bg-white/75 backdrop-blur-md'
+          : 'sticky top-0 bg-white border-b border-slate-200 shadow-sm'
+      }`}
+    >
+      <div className="h-[72px] max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
+        {/* Left: Building+Leaf SVG + CivicFix + vertical divider */}
+        <div className="flex items-center gap-4 shrink-0">
+          <div
+            onClick={() => handleSelect('landing')}
+            className="flex items-center gap-2.5 cursor-pointer group"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 36 36"
+              className="w-9 h-9 shrink-0"
+              fill="none"
+            >
+              <rect x="4" y="10" width="12" height="20" rx="2" fill="#0d6e3f" />
+              <rect x="7" y="14" width="2.5" height="2.5" fill="#ffffff" />
+              <rect x="10.5" y="14" width="2.5" height="2.5" fill="#ffffff" />
+              <rect x="7" y="19" width="2.5" height="2.5" fill="#ffffff" />
+              <rect x="10.5" y="19" width="2.5" height="2.5" fill="#ffffff" />
+              <path
+                d="M18 28C26 28 31 22 31 12C23 12 18 17 18 28Z"
+                fill="#16a34a"
+              />
+              <path
+                d="M18 28C21 22 24 18 28 15"
+                stroke="#ffffff"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="font-extrabold text-xl tracking-tight text-[#0d2d52]">
+              Civic<span className="text-[#0d6e3f]">Fix</span>
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-black text-xl tracking-tight text-slate-900">
-                Civic<span className="text-green-600">Fix</span>
-              </span>
-              <span className="px-2 py-0.5 text-[10px] font-extrabold bg-green-50 text-green-700 rounded-full border border-green-200 hidden sm:inline-block">
-                AI Powered
-              </span>
-            </div>
-          </div>
+          <div className="hidden lg:block h-6 w-px bg-slate-300/80" />
         </div>
 
-        {/* Center Nav Links (Desktop) */}
-        <nav className="hidden lg:flex items-center gap-1 bg-[#eff4ff] p-1 rounded-xl border border-slate-200">
-          {navItem('landing', 'Home', Building2)}
-          {navItem('map', 'Live Radar', Radar)}
-          {user && navItem('citizen', 'My Complaints', FileText)}
-          {(user?.role === 'AUTHORITY' || user?.role === 'ADMIN') &&
-            navItem('authority', 'Triage Queue', ShieldAlert, 'bg-blue-600 text-white')}
-          {user?.role === 'ADMIN' &&
-            navItem('admin', 'Admin Portal', BarChart3, 'bg-purple-600 text-white')}
-          {navItem('analytics', 'Analytics', BarChart3)}
-          {user?.role === 'CITIZEN' &&
-            navItem('ratna', 'Ratna Rewards', Award, 'bg-amber-500 text-white')}
-        </nav>
+        {/* Center: Desktop Navigation */}
+        <nav className="hidden lg:flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelect('landing')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition ${
+              activeTab === 'landing'
+                ? 'bg-[#0d2d52] text-white shadow-sm'
+                : 'text-slate-700 hover:text-[#0d2d52] hover:bg-slate-100/80'
+            }`}
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Home</span>
+          </button>
 
-        {/* Right Action Controls */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Ratna Score Pill for Citizens */}
-          {user?.role === 'CITIZEN' && (
+          {/* Services Dropdown */}
+          <div className="relative">
             <button
-              onClick={() => setActiveTab('ratna')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-xs font-black text-amber-800 transition-colors shadow-sm"
-              title="View your earned Ratna civic points"
+              type="button"
+              aria-expanded={openDropdown === 'services'}
+              onClick={() => setOpenDropdown(openDropdown === 'services' ? null : 'services')}
+              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-700 hover:text-[#0d2d52] hover:bg-slate-100/80 transition"
             >
-              <span className="text-amber-600 font-black">✦</span>
-              <span>{user.ratnaTotal ?? user.civicPoints ?? 0} Ratna</span>
+              <span>Services</span>
+              <ChevronDown className="w-3.5 h-3.5" />
             </button>
+            {openDropdown === 'services' && (
+              <div className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-100 py-1.5 z-50">
+                {servicesItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-slate-50 ${
+                      activeTab === item.id ? 'text-[#0d6e3f]' : 'text-slate-700'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Explore Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={openDropdown === 'explore'}
+              onClick={() => setOpenDropdown(openDropdown === 'explore' ? null : 'explore')}
+              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-700 hover:text-[#0d2d52] hover:bg-slate-100/80 transition"
+            >
+              <span>Explore</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {openDropdown === 'explore' && (
+              <div className="absolute left-0 mt-2 w-44 bg-white rounded-xl shadow-lg border border-slate-100 py-1.5 z-50">
+                {exploreItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-slate-50 ${
+                      activeTab === item.id ? 'text-[#0d6e3f]' : 'text-slate-700'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Citizen Corner Dropdown (hidden if empty) */}
+          {citizenItems.length > 0 && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={openDropdown === 'citizen'}
+                onClick={() => setOpenDropdown(openDropdown === 'citizen' ? null : 'citizen')}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-700 hover:text-[#0d2d52] hover:bg-slate-100/80 transition"
+              >
+                <span>Citizen Corner</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {openDropdown === 'citizen' && (
+                <div className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-100 py-1.5 z-50">
+                  {citizenItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelect(item.id)}
+                      className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-slate-50 ${
+                        activeTab === item.id ? 'text-[#0d6e3f]' : 'text-slate-700'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
-          {/* Quick Report CTA */}
+          {/* About */}
           <button
-            onClick={() => (user ? onOpenReportModal?.() : setActiveTab('auth'))}
-            className="btn-stitch-primary text-xs py-2 px-3.5 shadow-green-500/25 hidden sm:inline-flex"
+            type="button"
+            onClick={handleAboutClick}
+            className="px-3.5 py-2 rounded-full text-xs font-semibold text-slate-700 hover:text-[#0d2d52] hover:bg-slate-100/80 transition"
           >
-            <PlusCircle className="w-4 h-4" />
+            About
+          </button>
+        </nav>
+
+        {/* Right: Report Issue + Login / User */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => (onOpenReportModal ? onOpenReportModal() : handleSelect('report'))}
+            className="hidden sm:inline-flex items-center gap-1.5 bg-[#0d6e3f] hover:bg-[#095430] text-white font-semibold text-xs px-4 py-2 rounded-full shadow-sm transition"
+          >
+            <AlertCircle className="w-3.5 h-3.5" />
             <span>Report Issue</span>
           </button>
 
-          {/* User Auth Profile / Login */}
           {user ? (
-            <div className="flex items-center gap-1 sm:gap-2">
+            <div className="flex items-center gap-2">
+              {user.role === 'CITIZEN' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelect('ratna')}
+                  className="hidden sm:inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full text-xs font-bold transition"
+                >
+                  <Award className="w-3.5 h-3.5 text-amber-600" />
+                  <span>{user.ratnaTotal ?? 0}</span>
+                </button>
+              )}
               <button
-                onClick={() => setActiveTab('settings')}
-                className="w-8 h-8 rounded-full bg-green-700 text-white flex items-center justify-center font-bold text-xs shadow-sm hover:ring-2 hover:ring-green-400 transition-all"
-                title={`${user.name || 'User'} (${user.role || 'CITIZEN'})`}
+                type="button"
+                onClick={() => handleSelect('settings')}
+                className="w-8 h-8 rounded-full bg-[#0d2d52] text-white text-xs font-bold flex items-center justify-center"
+                title={user.name}
               >
-                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                {user.name?.charAt(0).toUpperCase() || 'U'}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   logout();
-                  toast.info('Logged out successfully');
+                  toast.success('Logged out successfully.');
+                  handleSelect('landing');
                 }}
-                className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                className="p-2 rounded-full text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition"
                 title="Logout"
               >
                 <LogOut className="w-4 h-4" />
@@ -140,54 +310,105 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           ) : (
             <button
-              onClick={() => setActiveTab('auth')}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition-colors shadow-sm"
+              type="button"
+              onClick={() => handleSelect('auth')}
+              className="inline-flex items-center gap-1.5 bg-[#0d2d52] hover:bg-[#091f3a] text-white font-semibold text-xs px-4 py-2 rounded-full shadow-sm transition"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <UserIcon className="w-3.5 h-3.5" />
               <span>Login</span>
             </button>
           )}
 
-          {/* Mobile Hamburger Toggle Button */}
+          {/* Mobile Menu Toggle */}
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors border border-slate-200"
-            aria-label="Toggle Navigation Menu"
+            className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+            aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Stacked Navigation Drawer */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <nav className="lg:hidden border-t border-slate-200 bg-white/98 backdrop-blur-md px-4 py-3 flex flex-col gap-1.5 shadow-xl animate-fadeIn">
-          {navItem('landing', 'Home', Building2)}
-          {navItem('map', 'Live Radar', Radar)}
-          {user && navItem('citizen', 'My Complaints', FileText)}
-          {(user?.role === 'AUTHORITY' || user?.role === 'ADMIN') &&
-            navItem('authority', 'Triage Queue', ShieldAlert, 'bg-blue-600 text-white')}
-          {user?.role === 'ADMIN' &&
-            navItem('admin', 'Admin Portal', BarChart3, 'bg-purple-600 text-white')}
-          {navItem('analytics', 'Analytics', BarChart3)}
-          {user?.role === 'CITIZEN' &&
-            navItem('ratna', 'Ratna Rewards', Award, 'bg-amber-500 text-white')}
+        <div className="lg:hidden bg-white border-t border-slate-200 px-4 py-4 space-y-4 shadow-lg">
+          <button
+            type="button"
+            onClick={() => handleSelect('landing')}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-bold text-[#0d2d52] bg-slate-50"
+          >
+            Home
+          </button>
+
+          <div>
+            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              Services
+            </p>
+            {servicesItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelect(item.id)}
+                className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              Explore
+            </p>
+            {exploreItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelect(item.id)}
+                className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {citizenItems.length > 0 && (
+            <div>
+              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                Citizen Corner
+              </p>
+              {citizenItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item.id)}
+                  className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              if (user) {
-                onOpenReportModal && onOpenReportModal();
-              } else {
-                setActiveTab('auth');
-              }
-            }}
-            className="btn-stitch-primary text-xs py-2.5 px-3 mt-2 flex items-center justify-center gap-2"
+            type="button"
+            onClick={handleAboutClick}
+            className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>Report Incident</span>
+            About
           </button>
-        </nav>
+
+          <button
+            type="button"
+            onClick={() => (onOpenReportModal ? onOpenReportModal() : handleSelect('report'))}
+            className="w-full inline-flex items-center justify-center gap-2 bg-[#0d6e3f] text-white font-semibold text-sm px-4 py-2.5 rounded-full"
+          >
+            <AlertCircle className="w-4 h-4" />
+            <span>Report Issue</span>
+          </button>
+        </div>
       )}
     </header>
   );

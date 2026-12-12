@@ -89,10 +89,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const avgHours = analytics?.overview?.avgResolutionHours ?? 18.4;
 
   return (
-    <div className="space-y-12 pb-16 animate-fadeIn">
+    <div className="animate-fadeIn">
       {/* 1. Hero Section */}
       <section
-        className="relative w-full rounded-3xl min-h-[560px] overflow-hidden flex items-center p-6 sm:p-10 lg:p-12 border border-slate-200/90 shadow-sm"
+        className="relative w-full min-h-[640px] lg:min-h-[720px] overflow-hidden flex items-center pt-[110px] pb-12"
         style={{ background: 'linear-gradient(180deg,#8fc3f5 0%,#cfe6fb 45%,#f4f9ff 100%)' }}
       >
         <img
@@ -105,39 +105,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           onError={(e) => {
             e.currentTarget.style.display = 'none';
           }}
-          className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover object-[right_center] pointer-events-none"
         />
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none"
           style={{
-            background: 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 65%)',
+            background:
+              'linear-gradient(90deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.55) 35%, rgba(255,255,255,0) 65%)',
           }}
         />
 
-        <div className="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 md:px-8 flex flex-col lg:flex-row lg:items-center gap-8">
           {/* Left Hero Text */}
-          <div className="lg:col-span-7 flex flex-col items-start gap-5">
+          <div className="w-full lg:w-[58%] flex flex-col items-start gap-5">
             <div>
-              <h1 className="font-hero-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-[#0d2d52] tracking-tight leading-tight">
-                Your City. Our Responsibility.
-                <br />
-                Report &amp; Fix in Real Time.
+              <h1 className="font-hero-serif text-4xl sm:text-5xl lg:text-[56px] font-bold text-[#0d2d52] tracking-tight leading-[1.1]">
+                <span className="block lg:whitespace-nowrap">Your City. Our Responsibility.</span>
+                <span className="block lg:whitespace-nowrap">Report &amp; Fix in Real Time.</span>
               </h1>
               <svg
                 aria-hidden="true"
-                viewBox="0 0 320 14"
-                className="w-64 sm:w-80 h-3.5 mt-2"
+                viewBox="0 0 340 14"
+                className="w-[260px] sm:w-[340px] h-3.5 mt-2"
                 fill="none"
               >
                 <defs>
-                  <linearGradient id="heroBrushGrad" x1="0" y1="0" x2="320" y2="0" gradientUnits="userSpaceOnUse">
+                  <linearGradient id="heroBrushGrad" x1="0" y1="0" x2="340" y2="0" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#f59e0b" />
                     <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
                   </linearGradient>
                 </defs>
                 <path
-                  d="M2 10C75 3 190 2 318 8"
+                  d="M2 10C80 3 205 2 338 8"
                   stroke="url(#heroBrushGrad)"
                   strokeWidth="5"
                   strokeLinecap="round"
@@ -145,7 +145,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </svg>
             </div>
 
-            <p className="text-sm sm:text-base text-slate-700 max-w-xl font-normal leading-relaxed">
+            <p className="text-lg text-slate-700 max-w-[520px] font-normal leading-relaxed">
               <strong className="font-semibold text-slate-900">Empowering Mumbaikars</strong> and Municipal authorities with
               smart solutions for a cleaner, greener and better Mumbai.
             </p>
@@ -168,16 +168,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </button>
             </div>
 
-            <div className="w-full max-w-xl bg-white/80 backdrop-blur-sm border border-slate-200/80 rounded-2xl sm:rounded-full px-4 py-2.5 grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2 sm:gap-0 text-xs font-semibold text-[#0d2d52] shadow-sm">
-              <div className="flex items-center gap-1.5 sm:pr-3 sm:border-r sm:border-slate-200">
+            <div className="w-full max-w-xl bg-white/80 backdrop-blur-sm rounded-2xl sm:rounded-full px-4 py-2.5 grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2 sm:gap-0 text-xs font-semibold text-[#0d2d52] shadow-sm">
+              <div className="flex items-center gap-1.5 sm:pr-3 sm:border-r sm:border-slate-300/60">
                 <Trash2 className="w-3.5 h-3.5 text-[#0d2d52]" />
                 <span>Clean Mumbai</span>
               </div>
-              <div className="flex items-center gap-1.5 sm:px-3 sm:border-r sm:border-slate-200">
+              <div className="flex items-center gap-1.5 sm:px-3 sm:border-r sm:border-slate-300/60">
                 <Leaf className="w-3.5 h-3.5 text-[#0d6e3f]" />
                 <span>Green Mumbai</span>
               </div>
-              <div className="flex items-center gap-1.5 sm:px-3 sm:border-r sm:border-slate-200">
+              <div className="flex items-center gap-1.5 sm:px-3 sm:border-r sm:border-slate-300/60">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#0d2d52]" />
                 <span>Safe Mumbai</span>
               </div>
@@ -189,8 +189,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           {/* Right Hero Card: Latest Updates */}
-          <div className="lg:col-span-5 flex lg:justify-end">
-            <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-lg border border-slate-100 p-5 w-full lg:w-[400px]">
+          <div className="w-full lg:w-[400px] lg:absolute lg:right-[8%] lg:top-[24%]">
+            <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl p-5 w-full">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center">
@@ -258,9 +258,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div>
                   <div className="divide-y divide-slate-100">
                     {[
-                      { title: 'Garbage Collection Schedule', ward: 'Ward F/N', status: 'On Track', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                      { title: 'Water Supply Update', ward: 'Central Mumbai', status: 'In Progress', dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700 border-blue-200' },
-                      { title: 'Road Repair Work', ward: 'Dadar', status: 'Scheduled', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700 border-amber-200' },
+                      { title: 'Garbage Collection Schedule', ward: 'Ward F/N • 2h ago', status: 'On Track', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                      { title: 'Water Supply Update', ward: 'Central Mumbai • 3h ago', status: 'In Progress', dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700 border-blue-200' },
+                      { title: 'Road Repair Work', ward: 'Dadar • 4h ago', status: 'Scheduled', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700 border-amber-200' },
                     ].map((row) => (
                       <div key={row.title} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                         <div className="flex items-start gap-2.5 min-w-0">
@@ -283,6 +283,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       </section>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 space-y-12 py-12">
 
       {/* 2. Live Municipal Stats Bar */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -315,7 +317,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* 3. How It Works (4 Steps) */}
-      <section className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 shadow-sm space-y-6">
+      <section id="how-it-works" className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 shadow-sm space-y-6 scroll-mt-24">
         <div className="text-center max-w-xl mx-auto space-y-2">
           <span className="text-xs font-black text-green-700 uppercase tracking-wider">Transparent Municipal Workflow</span>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900">How CivicFix Operates</h2>
@@ -478,6 +480,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <InteractiveMap geoJsonData={displayGeoJson} clusters={clusters} />
         </div>
       </section>
+      </div>
     </div>
   );
 };

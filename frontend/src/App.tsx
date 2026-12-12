@@ -92,16 +92,17 @@ export const AppContent: React.FC = () => {
         onOpenReportModal={() => handleNavigate('report')}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
-        {activeTab === 'landing' && (
+      {activeTab === 'landing' ? (
+        <main className="flex-1 w-full">
           <LandingPage
             onOpenReportModal={() => handleNavigate('report')}
             onNavigateToAuth={() => handleNavigate('auth')}
             onNavigate={handleNavigate}
           />
-        )}
-
-        {activeTab === 'map' && (
+        </main>
+      ) : (
+        <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
+          {activeTab === 'map' && (
           <LiveMapView onSelectComplaint={handleInspectComplaint} />
         )}
 
@@ -143,10 +144,11 @@ export const AppContent: React.FC = () => {
 
         {activeTab === 'settings' && <SettingsView />}
 
-        {activeTab === 'auth' && (
-          <AuthPage onSuccess={handleAuthSuccess} />
-        )}
-      </main>
+          {activeTab === 'auth' && (
+            <AuthPage onSuccess={handleAuthSuccess} />
+          )}
+        </main>
+      )}
     </div>
   );
 };
