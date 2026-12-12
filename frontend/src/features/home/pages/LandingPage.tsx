@@ -87,54 +87,54 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   return (
     <div className="space-y-12 pb-16 animate-fadeIn">
       {/* 1. Hero Section */}
-      <section className="relative w-full bg-gradient-to-b from-[#e8f1ff] via-[#f0f6ff] to-[#f4f6fb] rounded-3xl overflow-hidden p-8 sm:p-12 border border-slate-200/90 shadow-sm">
+      <section className="relative w-full bg-gradient-to-br from-[#e8f4fd] via-[#f4f9ff] to-[#e6f0fa] rounded-3xl overflow-hidden p-8 sm:p-12 border border-slate-200/90 shadow-sm">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left Hero Text */}
           <div className="lg:col-span-7 flex flex-col items-start gap-5">
-            <div className="inline-flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-full text-xs font-bold text-green-700 border border-green-200 shadow-sm">
-              <ShieldCheck className="w-4 h-4 text-green-600" />
-              <span>Official Municipal Action Platform</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
-              Your city hears you now.<br />
-              <span className="text-green-600">Report &amp; Fix in Real Time.</span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-[#0d2d52] tracking-tight leading-tight">
+              Your City. Our Responsibility.<br />
+              <span>Report &amp; Fix in Real Time.</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-600 max-w-xl font-normal leading-relaxed">
-              Empowering citizens and municipal authorities with automated AI triage, PostGIS clustering,
-              and Ratna (रत्न) civic rewards for active neighborhood stewardship.
+            <p className="text-sm sm:text-base text-slate-700 max-w-xl font-normal leading-relaxed">
+              Empowering <strong className="font-semibold text-slate-900">Mumbaikars</strong> and Municipal authorities with
+              smart solutions for a cleaner, greener and better Mumbai.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
                 onClick={onOpenReportModal}
-                className="btn-stitch-primary text-sm shadow-lg shadow-green-500/25 px-6 py-3.5 rounded-xl"
+                className="inline-flex items-center gap-2 bg-[#0d6e3f] hover:bg-[#095430] text-white font-semibold text-sm shadow-lg shadow-emerald-900/15 px-6 py-3.5 rounded-full transition"
               >
                 <PlusCircle className="w-5 h-5" />
                 <span>Report an Issue</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={onNavigateToAuth}
-                className="btn-stitch-secondary text-sm px-6 py-3.5 rounded-xl"
+                onClick={() => document.getElementById('live-radar')?.scrollIntoView({ behavior: 'smooth' })}
+                className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-[#0d2d52] font-semibold text-sm border border-slate-200 shadow-sm px-6 py-3.5 rounded-full transition"
               >
-                <LogIn className="w-5 h-5" />
-                <span>Citizen Portal</span>
+                <MapPin className="w-4 h-4 text-[#0d2d52]" />
+                <span>Explore Mumbai</span>
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 pt-4 border-t border-slate-200/80 w-full text-xs text-slate-600 font-medium">
+            <div className="flex flex-wrap items-center gap-6 pt-4 border-t border-slate-200/80 w-full text-xs text-slate-700 font-semibold">
               <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-green-600" />
-                <span>AI Automated Triage</span>
+                <CheckCircle2 className="w-4 h-4 text-[#0d2d52]" />
+                <span>Clean Mumbai</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-green-600" />
-                <span>GPS Auto-Tagging</span>
+                <CheckCircle2 className="w-4 h-4 text-[#0d6e3f]" />
+                <span>Green Mumbai</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-green-600" />
-                <span>Ratna (रत्न) Rewards</span>
+                <ShieldCheck className="w-4 h-4 text-[#0d2d52]" />
+                <span>Safe Mumbai</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-[#0d2d52]" />
+                <span>Better Tomorrow</span>
               </div>
             </div>
           </div>
