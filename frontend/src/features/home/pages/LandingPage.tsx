@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   PlusCircle,
-  LogIn,
   TrendingUp,
   Award,
   Zap,
@@ -23,6 +22,9 @@ import {
   Users,
   Trophy,
   Sparkles,
+  Megaphone,
+  Trash2,
+  Leaf,
 } from 'lucide-react';
 
 interface LandingPageProps {
@@ -87,148 +89,187 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   return (
     <div className="space-y-12 pb-16 animate-fadeIn">
       {/* 1. Hero Section */}
-      <section className="relative w-full bg-gradient-to-br from-[#e8f4fd] via-[#f4f9ff] to-[#e6f0fa] rounded-3xl overflow-hidden p-8 sm:p-12 border border-slate-200/90 shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <section
+        className="relative w-full rounded-3xl min-h-[560px] overflow-hidden flex items-center p-6 sm:p-10 lg:p-12 border border-slate-200/90 shadow-sm"
+        style={{ background: 'linear-gradient(180deg,#8fc3f5 0%,#cfe6fb 45%,#f4f9ff 100%)' }}
+      >
+        <img
+          src="/hero/mumbai-hero.webp"
+          alt=""
+          aria-hidden="true"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+          className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 65%)',
+          }}
+        />
+
+        <div className="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left Hero Text */}
           <div className="lg:col-span-7 flex flex-col items-start gap-5">
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-[#0d2d52] tracking-tight leading-tight">
-              Your City. Our Responsibility.<br />
-              <span>Report &amp; Fix in Real Time.</span>
-            </h1>
+            <div>
+              <h1 className="font-hero-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-[#0d2d52] tracking-tight leading-tight">
+                Your City. Our Responsibility.
+                <br />
+                Report &amp; Fix in Real Time.
+              </h1>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 320 14"
+                className="w-64 sm:w-80 h-3.5 mt-2"
+                fill="none"
+              >
+                <defs>
+                  <linearGradient id="heroBrushGrad" x1="0" y1="0" x2="320" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M2 10C75 3 190 2 318 8"
+                  stroke="url(#heroBrushGrad)"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
 
             <p className="text-sm sm:text-base text-slate-700 max-w-xl font-normal leading-relaxed">
-              Empowering <strong className="font-semibold text-slate-900">Mumbaikars</strong> and Municipal authorities with
+              <strong className="font-semibold text-slate-900">Empowering Mumbaikars</strong> and Municipal authorities with
               smart solutions for a cleaner, greener and better Mumbai.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-wrap items-center gap-4 pt-1">
               <button
                 onClick={onOpenReportModal}
                 className="inline-flex items-center gap-2 bg-[#0d6e3f] hover:bg-[#095430] text-white font-semibold text-sm shadow-lg shadow-emerald-900/15 px-6 py-3.5 rounded-full transition"
               >
-                <PlusCircle className="w-5 h-5" />
+                <Megaphone className="w-4 h-4" />
                 <span>Report an Issue</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 onClick={() => document.getElementById('live-radar')?.scrollIntoView({ behavior: 'smooth' })}
-                className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-[#0d2d52] font-semibold text-sm border border-slate-200 shadow-sm px-6 py-3.5 rounded-full transition"
+                className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-[#0d2d52] font-semibold text-sm border border-[#0d2d52]/25 shadow-sm px-6 py-3.5 rounded-full transition"
               >
                 <MapPin className="w-4 h-4 text-[#0d2d52]" />
                 <span>Explore Mumbai</span>
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 pt-4 border-t border-slate-200/80 w-full text-xs text-slate-700 font-semibold">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#0d2d52]" />
+            <div className="w-full max-w-xl bg-white/80 backdrop-blur-sm border border-slate-200/80 rounded-2xl sm:rounded-full px-4 py-2.5 grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2 sm:gap-0 text-xs font-semibold text-[#0d2d52] shadow-sm">
+              <div className="flex items-center gap-1.5 sm:pr-3 sm:border-r sm:border-slate-200">
+                <Trash2 className="w-3.5 h-3.5 text-[#0d2d52]" />
                 <span>Clean Mumbai</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#0d6e3f]" />
+              <div className="flex items-center gap-1.5 sm:px-3 sm:border-r sm:border-slate-200">
+                <Leaf className="w-3.5 h-3.5 text-[#0d6e3f]" />
                 <span>Green Mumbai</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#0d2d52]" />
+              <div className="flex items-center gap-1.5 sm:px-3 sm:border-r sm:border-slate-200">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0d2d52]" />
                 <span>Safe Mumbai</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-[#0d2d52]" />
+              <div className="flex items-center gap-1.5 sm:pl-3">
+                <Users className="w-3.5 h-3.5 text-[#0d2d52]" />
                 <span>Better Tomorrow</span>
               </div>
             </div>
           </div>
 
-          {/* Right Live Feed Preview Card */}
-          <div className="lg:col-span-5 relative">
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-5 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-green-700">
-                    <Radio className="w-5 h-5 animate-pulse" />
+          {/* Right Hero Card: Latest Updates */}
+          <div className="lg:col-span-5 flex lg:justify-end">
+            <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-lg border border-slate-100 p-5 w-full lg:w-[400px]">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center">
+                    <Radio className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="font-bold text-sm text-slate-900">Live Incident Feed</div>
-                    <div className="text-xs text-slate-500">Real-time municipal triage stream</div>
-                  </div>
+                  <span className="font-bold text-slate-900 text-sm">Latest Updates</span>
                 </div>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-green-100 text-green-700 animate-pulse">
-                  Live
-                </span>
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('live-radar')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="text-xs font-semibold text-[#0d2d52] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>View All</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
-              <div className="space-y-2.5">
-                {recentFeedItems.length > 0 ? (
-                  recentFeedItems.map((item, idx) => {
-                    const p = item.properties;
+              {recentFeedItems.length > 0 ? (
+                <div className="divide-y divide-slate-100">
+                  {recentFeedItems.map((item, idx) => {
+                    const st = item.properties.status;
+                    const isResolved = st === 'RESOLVED';
+                    const isProgress = st === 'IN_PROGRESS' || st === 'ASSIGNED';
+                    const dotColor = isResolved
+                      ? 'bg-emerald-500'
+                      : isProgress
+                      ? 'bg-blue-500'
+                      : 'bg-amber-500';
+                    const pillClass = isResolved
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : isProgress
+                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200';
+                    const pillLabel = isResolved
+                      ? 'Resolved'
+                      : isProgress
+                      ? 'In Progress'
+                      : 'Reported';
+
                     return (
-                      <div
-                        key={p.id || idx}
-                        className="p-3 rounded-xl bg-slate-50 flex items-center justify-between gap-3 border border-slate-100"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                              p.status === 'RESOLVED'
-                                ? 'bg-green-500'
-                                : p.status === 'IN_PROGRESS'
-                                ? 'bg-blue-500'
-                                : 'bg-amber-500'
-                            }`}
-                          />
+                      <div key={item.properties.clusterId || idx} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
                           <div className="min-w-0">
-                            <div className="font-semibold text-xs text-slate-800 truncate">
-                              {p.description || p.category.replace('_', ' ')}
-                            </div>
-                            <div className="text-[10px] text-slate-500">
-                              {p.category.replace('_', ' ')} • Live Stream
-                            </div>
+                            <p className="text-xs font-semibold text-slate-900 truncate">
+                              {item.properties.category.replace(/_/g, ' ')}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {item.properties.address || 'Mumbai'}
+                            </p>
                           </div>
                         </div>
-                        <span
-                          className={`text-[10px] font-semibold px-2.5 py-1 rounded-lg shrink-0 ${
-                            p.status === 'RESOLVED'
-                              ? 'bg-green-50 text-green-700 border border-green-200'
-                              : p.status === 'IN_PROGRESS'
-                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}
-                        >
-                          {p.status || 'SUBMITTED'}
+                        <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${pillClass}`}>
+                          {pillLabel}
                         </span>
                       </div>
                     );
-                  })
-                ) : (
-                  <>
-                    <div className="p-3 rounded-xl bg-slate-50 flex items-center justify-between gap-3 border border-slate-100">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-xs text-slate-800 truncate">Pothole Repaired on Linking Road</div>
-                          <div className="text-[10px] text-slate-500">Ward 12 • 2h ago</div>
+                  })}
+                </div>
+              ) : (
+                <div>
+                  <div className="divide-y divide-slate-100">
+                    {[
+                      { title: 'Garbage Collection Schedule', ward: 'Ward F/N', status: 'On Track', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                      { title: 'Water Supply Update', ward: 'Central Mumbai', status: 'In Progress', dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700 border-blue-200' },
+                      { title: 'Road Repair Work', ward: 'Dadar', status: 'Scheduled', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700 border-amber-200' },
+                    ].map((row) => (
+                      <div key={row.title} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${row.dot}`} />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-900 truncate">{row.title}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{row.ward}</p>
+                          </div>
                         </div>
+                        <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${row.pill}`}>
+                          {row.status}
+                        </span>
                       </div>
-                      <span className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-green-50 text-green-700 border border-green-200">
-                        Resolved
-                      </span>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 flex items-center justify-between gap-3 border border-slate-100">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-xs text-slate-800 truncate">Streetlight Outage #4092</div>
-                          <div className="text-[10px] text-slate-500">Central Ward • 18m ago</div>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
-                        In Progress
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-2 text-right">Sample data</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
