@@ -43,13 +43,13 @@ export class RatnaController {
         return;
       }
 
-      // Handle both reward: "FREE_RIDE" format (test prompt 10.3) and detailed partner/cost/value format
-      const reward = req.body.reward;
-      const partner = req.body.partner || (reward ? String(reward) : 'CIVIC');
-      const ratnaCost = req.body.ratnaCost !== undefined ? Number(req.body.ratnaCost) : 10;
-      const value = req.body.value !== undefined ? Number(req.body.value) : 50;
+      const partner = req.body.partner || req.body.reward;
+      if (!partner || typeof partner !== 'string') {
+        sendError(res, 'Reward partner is required.', 400, 'MISSING_PARTNER');
+        return;
+      }
 
-      const coupon = await RatnaService.redeemCoupon(req.user.id, ratnaCost, partner, value);
+      const coupon = await RatnaService.redeemCoupon(req.user.id, partner);
       sendSuccess(res, coupon, `Successfully redeemed ${partner} coupon!`, 200);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Coupon redemption failed';

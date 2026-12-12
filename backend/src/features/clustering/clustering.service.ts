@@ -98,7 +98,7 @@ export class ClusteringService {
         complaint.photoUrl
       );
 
-      if (isSameIssue || confidence >= SIMILARITY_THRESHOLD) {
+      if (isSameIssue && confidence >= SIMILARITY_THRESHOLD) {
         return this.attachToExistingCluster(complaint, clusterId);
       }
     }
@@ -169,18 +169,25 @@ export class ClusteringService {
 
     if (!cluster || !cluster.complaints.length) return;
 
-    const allResolved = cluster.complaints.every((c) => c.status === ComplaintStatus.RESOLVED);
-    const allRejected = cluster.complaints.every((c) => c.status === ComplaintStatus.REJECTED);
+    const statuses = cluster.complaints.map((c) => c.status);
+    let nextStatus: ComplaintStatus = ComplaintStatus.SUBMITTED;
 
-    if (allResolved) {
+    if (statuses.every((s) => s === ComplaintStatus.RESOLVED)) {
+      nextStatus = ComplaintStatus.RESOLVED;
+    } else if (statuses.every((s) => s === ComplaintStatus.REJECTED)) {
+      nextStatus = ComplaintStatus.REJECTED;
+    } else if (statuses.includes(ComplaintStatus.IN_PROGRESS)) {
+      nextStatus = ComplaintStatus.IN_PROGRESS;
+    } else if (statuses.includes(ComplaintStatus.ASSIGNED)) {
+      nextStatus = ComplaintStatus.ASSIGNED;
+    } else if (statuses.includes(ComplaintStatus.UNDER_REVIEW)) {
+      nextStatus = ComplaintStatus.UNDER_REVIEW;
+    }
+
+    if (cluster.status !== nextStatus) {
       await prisma.complaintCluster.update({
         where: { id: clusterId },
-        data: { status: ComplaintStatus.RESOLVED },
-      });
-    } else if (allRejected) {
-      await prisma.complaintCluster.update({
-        where: { id: clusterId },
-        data: { status: ComplaintStatus.REJECTED },
+        data: { status: nextStatus },
       });
     }
   }

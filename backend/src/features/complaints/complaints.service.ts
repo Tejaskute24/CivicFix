@@ -176,6 +176,26 @@ export class ComplaintsService {
       throw new Error('You do not have permission to confirm this resolution.');
     }
 
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { accountStatus: true },
+    });
+    if (user?.accountStatus === 'SUSPENDED') {
+      throw new Error('Account is suspended and cannot confirm resolutions.');
+    }
+
+    if (!complaint.resolution) {
+      throw new Error('No resolution submitted for this complaint yet.');
+    }
+
+    if (complaint.resolution.citizenConfirmed || complaint.status === ComplaintStatus.RESOLVED) {
+      throw new Error('Resolution has already been confirmed.');
+    }
+
+    if (complaint.status !== ComplaintStatus.UNDER_REVIEW) {
+      throw new Error('Complaint is not awaiting citizen confirmation.');
+    }
+
     const newStatus = data.confirmed
       ? ComplaintStatus.RESOLVED
       : ComplaintStatus.IN_PROGRESS;

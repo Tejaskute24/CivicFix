@@ -44,23 +44,28 @@ export class AdminService {
     };
   }
 
-  public static async updateUser(userId: string, data: any) {
+  public static async updateUser(userId: string, data: UpdateUserInput & { status?: 'ACTIVE' | 'UNDER_REVIEW' | 'SUSPENDED'; reason?: string }) {
     const isFlagged =
       data.status === 'UNDER_REVIEW'
         ? true
         : data.status === 'ACTIVE'
-        ? false
-        : data.isFlagged;
+          ? false
+          : data.isFlagged;
 
     const flagReason =
-      data.status === 'UNDER_REVIEW'
+      data.status === 'ACTIVE'
+        ? null
+        : data.status === 'UNDER_REVIEW'
         ? data.reason || 'Flagged by admin as UNDER_REVIEW'
+        : data.status === 'SUSPENDED'
+        ? data.reason || 'Suspended by admin'
         : data.flagReason;
 
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
         ...(data.role ? { role: data.role } : {}),
+        ...(data.status ? { accountStatus: data.status } : {}),
         ...(isFlagged !== undefined ? { isFlagged } : {}),
         ...(flagReason !== undefined ? { flagReason } : {}),
         ...(data.jurisdiction !== undefined ? { jurisdiction: data.jurisdiction } : {}),
@@ -70,6 +75,7 @@ export class AdminService {
         email: true,
         name: true,
         role: true,
+        accountStatus: true,
         isFlagged: true,
         flagReason: true,
         jurisdiction: true,
@@ -161,23 +167,23 @@ export class AdminService {
     const avgPriorityScore =
       clusters.length > 0
         ? Math.round(
-            clusters.reduce((acc, c) => acc + c.priorityScore, 0) / clusters.length
-          )
+          clusters.reduce((acc, c) => acc + c.priorityScore, 0) / clusters.length
+        )
         : 0;
 
     const avgResolutionHours =
       resolvedHistory.length > 0
         ? parseFloat(
-            (
-              resolvedHistory.reduce(
-                (acc, h) =>
-                  acc + (h.createdAt.getTime() - h.complaint.createdAt.getTime()),
-                0
-              ) /
-              resolvedHistory.length /
-              3600000
-            ).toFixed(1)
-          )
+          (
+            resolvedHistory.reduce(
+              (acc, h) =>
+                acc + (h.createdAt.getTime() - h.complaint.createdAt.getTime()),
+              0
+            ) /
+            resolvedHistory.length /
+            3600000
+          ).toFixed(1)
+        )
         : 18.4;
 
     // Aggregate Ward Performance from real authority jurisdiction & assignments

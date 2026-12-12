@@ -17,6 +17,12 @@ enum Role {
   ADMIN
 }
 
+enum AccountStatus {
+  ACTIVE
+  UNDER_REVIEW
+  SUSPENDED
+}
+
 enum ComplaintStatus {
   SUBMITTED
   UNDER_REVIEW       // spam-flagged or manual review
@@ -47,9 +53,10 @@ model User {
   name          String
   phone         String?
   password      String                        // bcrypt hash
-  role              Role      @default(CITIZEN)
-  authorityApproved Boolean   @default(false)
-  isFlagged         Boolean   @default(false)
+  role              Role          @default(CITIZEN)
+  authorityApproved Boolean       @default(false)
+  accountStatus     AccountStatus @default(ACTIVE)
+  isFlagged         Boolean       @default(false)
   flagReason    String?
   jurisdiction  String?                       // ward/zone for AUTHORITY role
   ratnaTotal    Int       @default(0)

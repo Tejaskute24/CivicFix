@@ -112,8 +112,9 @@ export const AuthorityTriage: React.FC = () => {
 
     setResolving(true);
     try {
-      await authorityService.resolveComplaint(selectedComplaint.id, afterPhotoUrl, resolveNotes);
-      toast.success('Complaint successfully marked as RESOLVED.');
+      const res = await authorityService.resolveComplaint(selectedComplaint.id, afterPhotoUrl, resolveNotes);
+      const returnedStatus = (res as any)?.data?.complaint?.status || 'UNDER_REVIEW';
+      toast.success(`Resolution submitted (${returnedStatus}) — awaiting citizen confirmation.`);
       setShowResolveModal(false);
       fetchQueue();
     } catch (err: any) {

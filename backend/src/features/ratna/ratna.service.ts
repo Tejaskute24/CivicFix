@@ -3,6 +3,15 @@ import crypto from 'crypto';
 import { prisma } from '../../core/database/prisma';
 import { RatnaEvent } from '@prisma/client';
 
+export const REWARD_CATALOG: Record<string, { cost: number; value: number }> = {
+  'Swiggy / Zomato': { cost: 50, value: 50 },
+  'BigBasket / D-Mart': { cost: 100, value: 150 },
+  BookMyShow: { cost: 200, value: 300 },
+  'IRCTC Fee Waiver': { cost: 500, value: 500 },
+  'JioCinema / Hotstar': { cost: 1000, value: 899 },
+  FREE_RIDE: { cost: 100, value: 50 },
+};
+
 export const RATNA_REWARD_MAP: Record<RatnaEvent, number> = {
   COMPLAINT_SUBMITTED: 5,
   CLUSTER_JOINED: 2,
@@ -26,6 +35,24 @@ export class RatnaService {
     const amount = RATNA_REWARD_MAP[event] ?? 5;
 
     try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { accountStatus: true, isFlagged: true },
+      });
+      if (!user || user.accountStatus !== 'ACTIVE' || user.isFlagged) {
+        return 0;
+      }
+
+      if (complaintId) {
+        const existing = await prisma.ratnaLedger.findFirst({
+          where: { userId, event, complaintId },
+          select: { id: true },
+        });
+        if (existing) {
+          return 0;
+        }
+      }
+
       await prisma.$transaction([
         prisma.ratnaLedger.create({
           data: {
@@ -141,41 +168,44 @@ export class RatnaService {
   /**
    * Deducts Ratna and issues an instant partner coupon code.
    */
-  public static async redeemCoupon(
-    userId: string,
-    ratnaSpent: number,
-    partner: string,
-    value: number
-  ) {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.ratnaTotal < ratnaSpent) {
-      throw new Error('Insufficient Ratna balance to redeem this coupon.');
+  public static async redeemCoupon(userId: string, partner: string) {
+    const item = REWARD_CATALOG[partner];
+    if (!item) {
+      throw new Error('Unknown reward partner.');
     }
 
-    // Check 10.3: Code format is RATNA-[8 hex chars] — crypto.randomBytes, not Math.random
     const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
     const code = `RATNA-${randomHex}`;
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
 
-    const [coupon] = await prisma.$transaction([
-      prisma.coupon.create({
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { accountStatus: true, isFlagged: true },
+      });
+      if (!user || user.accountStatus !== 'ACTIVE' || user.isFlagged) {
+        throw new Error('Account is not eligible to redeem rewards.');
+      }
+
+      const updated = await tx.user.updateMany({
+        where: { id: userId, ratnaTotal: { gte: item.cost } },
+        data: { ratnaTotal: { decrement: item.cost } },
+      });
+
+      if (updated.count === 0) {
+        throw new Error('Insufficient Ratna balance to redeem this coupon.');
+      }
+
+      return tx.coupon.create({
         data: {
           userId,
           code,
           partner,
-          value,
-          ratnaSpent,
+          value: item.value,
+          ratnaSpent: item.cost,
           expiresAt,
         },
-      }),
-      prisma.user.update({
-        where: { id: userId },
-        data: {
-          ratnaTotal: { decrement: ratnaSpent },
-        },
-      }),
-    ]);
-
-    return coupon;
+      });
+    });
   }
 }

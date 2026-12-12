@@ -12,6 +12,15 @@ import { MapService } from '../map/map.service';
 import { PriorityService } from '../clustering/priority.service';
 import { ClusteringService } from '../clustering/clustering.service';
 
+const ALLOWED_AUTHORITY_TRANSITIONS: Record<ComplaintStatus, ComplaintStatus[]> = {
+  SUBMITTED: [ComplaintStatus.UNDER_REVIEW, ComplaintStatus.ASSIGNED, ComplaintStatus.REJECTED],
+  UNDER_REVIEW: [ComplaintStatus.ASSIGNED, ComplaintStatus.REJECTED],
+  ASSIGNED: [ComplaintStatus.IN_PROGRESS, ComplaintStatus.UNDER_REVIEW, ComplaintStatus.REJECTED],
+  IN_PROGRESS: [ComplaintStatus.UNDER_REVIEW, ComplaintStatus.REJECTED],
+  RESOLVED: [],
+  REJECTED: [],
+};
+
 export class AuthorityService {
   public static async getStaff() {
     return prisma.user.findMany({
@@ -99,6 +108,10 @@ export class AuthorityService {
       throw new Error('Complaint not found.');
     }
 
+    if (!ALLOWED_AUTHORITY_TRANSITIONS[complaint.status]?.includes(data.status)) {
+      throw new Error(`Invalid status transition from ${complaint.status} to ${data.status}.`);
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const comp = await tx.complaint.update({
         where: { id: complaintId },
@@ -149,6 +162,21 @@ export class AuthorityService {
 
       if (!current) {
         throw new Error('Complaint not found.');
+      }
+
+      if (current.status === ComplaintStatus.RESOLVED || current.status === ComplaintStatus.REJECTED) {
+        throw new Error('Cannot assign a resolved or rejected complaint.');
+      }
+
+      const assignee = await tx.user.findUnique({
+        where: { id: assignedToId },
+        select: { role: true, authorityApproved: true },
+      });
+      if (
+        !assignee ||
+        (assignee.role !== 'ADMIN' && !(assignee.role === 'AUTHORITY' && assignee.authorityApproved))
+      ) {
+        throw new Error('Assignee must be an approved authority officer or admin.');
       }
 
       clusterId = current.clusterId;
@@ -211,6 +239,10 @@ export class AuthorityService {
       throw new Error('Complaint not found.');
     }
 
+    if (complaint.status === ComplaintStatus.RESOLVED || complaint.status === ComplaintStatus.REJECTED) {
+      throw new Error('Complaint is already resolved or rejected.');
+    }
+
     // 1. Run AI before/after image comparison
     const afterPhotoUrl = data.afterPhotoUrl || data.afterImageUrl || '';
     const aiResult = await AIService.compareImages(
@@ -219,9 +251,8 @@ export class AuthorityService {
     );
 
     const isAiResolved = aiResult.resolved && aiResult.similarity >= 0.7;
-    const nextStatus = isAiResolved
-      ? ComplaintStatus.RESOLVED
-      : ComplaintStatus.UNDER_REVIEW;
+    // D2: Always remain UNDER_REVIEW until citizen confirms
+    const nextStatus = ComplaintStatus.UNDER_REVIEW;
 
     const verificationMethod = isAiResolved
       ? VerificationMethod.AI_COMPARISON
@@ -237,13 +268,13 @@ export class AuthorityService {
           afterPhotoUrl,
           aiSimilarityScore: aiResult.similarity,
           verificationMethod,
-          verifiedAt: isAiResolved ? new Date() : null,
+          verifiedAt: null,
         },
         update: {
           afterPhotoUrl,
           aiSimilarityScore: aiResult.similarity,
           verificationMethod,
-          verifiedAt: isAiResolved ? new Date() : null,
+          verifiedAt: null,
         },
       });
 
@@ -274,10 +305,6 @@ export class AuthorityService {
       complaint.userId,
       complaintId
     );
-
-    if (isAiResolved) {
-      await RatnaService.award(complaint.userId, RatnaEvent.COMPLAINT_RESOLVED, complaintId);
-    }
 
     MapService.invalidateCache();
 
