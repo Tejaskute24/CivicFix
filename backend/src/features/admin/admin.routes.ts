@@ -17,6 +17,8 @@ router.get('/users', AdminController.listUsers);
 router.patch('/users/:id', validate(updateUserSchema), AdminController.updateUser);
 // Test 9.3 uses PATCH /api/admin/users/:userId/status with { status: "UNDER_REVIEW" }
 router.patch('/users/:id/status', validate(updateUserStatusSchema), AdminController.updateUser);
+router.post('/users/:id/approve', AdminController.approveOfficer);
+router.post('/users/:id/reject', AdminController.rejectOfficer);
 
 router.get('/analytics', AdminController.getAnalytics);
 router.get('/spam', AdminController.getSpamReport);

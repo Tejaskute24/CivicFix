@@ -8,11 +8,11 @@ import { Role } from '@prisma/client';
 
 const router = Router();
 
-// Public health check route (rate limited by aiLimiter)
-router.get('/health', aiLimiter, AIController.healthCheck);
-
 router.use(authenticateToken);
 router.use(aiLimiter);
+
+// Admin-only health check route
+router.get('/health', requireRole(Role.ADMIN), AIController.healthCheck);
 
 // Any authenticated user can auto-categorize an image (test 7.1 uses CITIZEN_TOKEN)
 router.post('/categorize', AIController.classifyImage);

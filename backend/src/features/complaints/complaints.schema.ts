@@ -1,5 +1,6 @@
 // src/features/complaints/complaints.schema.ts
 import { z } from 'zod';
+import { isAllowedCloudinaryImageUrl } from '../../core/external/gemini';
 
 export const createComplaintSchema = z
   .object({
@@ -19,8 +20,16 @@ export const createComplaintSchema = z
       .trim()
       .optional()
       .default('Civic issue reported by citizen'),
-    photoUrl: z.string().url('Photo URL must be a valid URL').optional(),
-    imageUrl: z.string().url('Image URL must be a valid URL').optional(),
+    photoUrl: z
+      .string()
+      .url('Photo URL must be a valid URL')
+      .refine(isAllowedCloudinaryImageUrl, 'Photo URL must be an HTTPS res.cloudinary.com URL under the configured cloud name')
+      .optional(),
+    imageUrl: z
+      .string()
+      .url('Image URL must be a valid URL')
+      .refine(isAllowedCloudinaryImageUrl, 'Image URL must be an HTTPS res.cloudinary.com URL under the configured cloud name')
+      .optional(),
     lat: z.number().min(-90).max(90, 'Latitude must be between -90 and 90'),
     lng: z.number().min(-180).max(180, 'Longitude must be between -180 and 180'),
     address: z.string().max(500).optional(),

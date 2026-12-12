@@ -1,5 +1,6 @@
 // src/features/authority/authority.schema.ts
 import { z } from 'zod';
+import { isAllowedCloudinaryImageUrl } from '../../core/external/gemini';
 
 export const updateStatusSchema = z
   .object({
@@ -27,8 +28,16 @@ export const assignComplaintSchema = z
 export const resolveComplaintSchema = z
   .object({
     clusterId: z.string().optional(),
-    afterPhotoUrl: z.string().url('After repair photo URL must be valid').optional(),
-    afterImageUrl: z.string().url('After repair photo URL must be valid').optional(),
+    afterPhotoUrl: z
+      .string()
+      .url('After repair photo URL must be valid')
+      .refine(isAllowedCloudinaryImageUrl, 'After repair photo URL must be an HTTPS res.cloudinary.com URL under the configured cloud name')
+      .optional(),
+    afterImageUrl: z
+      .string()
+      .url('After repair photo URL must be valid')
+      .refine(isAllowedCloudinaryImageUrl, 'After repair photo URL must be an HTTPS res.cloudinary.com URL under the configured cloud name')
+      .optional(),
     notes: z.string().max(500).optional(),
   })
   .refine((data) => data.afterPhotoUrl || data.afterImageUrl, {

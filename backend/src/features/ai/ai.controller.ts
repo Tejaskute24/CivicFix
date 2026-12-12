@@ -2,6 +2,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { AIService } from './ai.service';
 import { sendSuccess, sendError } from '../../core/utils/response';
+import { getGeminiClient, isAllowedCloudinaryImageUrl } from '../../core/external/gemini';
+import { env } from '../../core/config/env';
 
 export class AIController {
   public static async compareImages(req: Request, res: Response, next: NextFunction) {
@@ -16,6 +18,16 @@ export class AIController {
           'Both image URLs are required. Use imageUrl1/imageUrl2 or beforePhotoUrl/afterPhotoUrl.',
           400,
           'MISSING_IMAGES'
+        );
+        return;
+      }
+
+      if (!isAllowedCloudinaryImageUrl(beforePhotoUrl) || !isAllowedCloudinaryImageUrl(afterPhotoUrl)) {
+        sendError(
+          res,
+          'Image URLs must be HTTPS res.cloudinary.com URLs under the configured cloud name.',
+          400,
+          'INVALID_IMAGE_URL'
         );
         return;
       }
@@ -38,6 +50,16 @@ export class AIController {
         return;
       }
 
+      if (!isAllowedCloudinaryImageUrl(photoUrl)) {
+        sendError(
+          res,
+          'Image URL must be an HTTPS res.cloudinary.com URL under the configured cloud name.',
+          400,
+          'INVALID_IMAGE_URL'
+        );
+        return;
+      }
+
       const result = await AIService.analyzeImageForCategory(photoUrl);
       sendSuccess(res, result, 'Image classified successfully.');
     } catch (err: unknown) {
@@ -48,15 +70,18 @@ export class AIController {
 
   public static async healthCheck(req: Request, res: Response, next: NextFunction) {
     try {
-      const { getGeminiModel } = await import('../../core/external/gemini');
-      const model = getGeminiModel();
-      if (!model) {
+      const ai = getGeminiClient();
+      if (!ai) {
         sendError(res, 'GEMINI_API_KEY not configured.', 503, 'AI_UNAVAILABLE');
         return;
       }
-      const ping = await model.generateContent('Reply with the word OK only.');
-      const text = ping.response.text().trim();
-      sendSuccess(res, { status: 'ok', response: text, model: 'gemini-2.0-flash' }, 'Gemini reachable.');
+      const ping = await ai.models.generateContent({
+        model: env.GEMINI_MODEL,
+        contents: 'Reply with the word OK only.',
+        config: { httpOptions: { timeout: 10_000 } },
+      });
+      const text = (ping.text ?? '').trim();
+      sendSuccess(res, { status: 'ok', response: text, model: env.GEMINI_MODEL }, 'Gemini reachable.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gemini quota or connection error';
       sendError(res, msg, 503, 'AI_QUOTA_OR_KEY_ERROR');

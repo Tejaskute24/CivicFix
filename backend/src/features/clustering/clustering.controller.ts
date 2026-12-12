@@ -3,7 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../../core/database/prisma';
 import { sendSuccess, sendError } from '../../core/utils/response';
 import { PriorityService } from './priority.service';
-import { ComplaintStatus } from '@prisma/client';
+import { ComplaintStatus, Role } from '@prisma/client';
 
 
 export class ClusteringController {
@@ -48,6 +48,28 @@ export class ClusteringController {
 
       if (!cluster) {
         sendError(res, 'Complaint cluster not found.', 404, 'NOT_FOUND');
+        return;
+      }
+
+      if (req.user?.role === Role.AUTHORITY) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: req.user.id },
+          select: { authorityApproved: true },
+        });
+        if (!dbUser?.authorityApproved) {
+          sendError(res, 'Authority account is pending admin approval.', 403, 'AUTHORITY_PENDING_APPROVAL');
+          return;
+        }
+      }
+
+      if (req.user?.role === Role.CITIZEN) {
+        const ownComplaints = cluster.complaints
+          .filter((c) => c.userId === req.user?.id)
+          .map((c) => ({
+            ...c,
+            user: c.user ? { id: c.user.id, name: c.user.name } : c.user,
+          }));
+        sendSuccess(res, { ...cluster, complaints: ownComplaints });
         return;
       }
 

@@ -25,6 +25,7 @@ export class AuthService {
         password: hashedPassword,
         phone: data.phone,
         role: data.role,
+        authorityApproved: false,
         jurisdiction: data.jurisdiction,
       },
       select: {
@@ -32,6 +33,7 @@ export class AuthService {
         email: true,
         name: true,
         role: true,
+        authorityApproved: true,
         jurisdiction: true,
         isFlagged: true,
         ratnaTotal: true,
@@ -84,6 +86,7 @@ export class AuthService {
         email: user.email,
         name: user.name,
         role: user.role,
+        authorityApproved: user.authorityApproved,
         jurisdiction: user.jurisdiction,
         isFlagged: user.isFlagged,
         ratnaTotal: user.ratnaTotal ?? 0,
@@ -92,13 +95,28 @@ export class AuthService {
     };
   }
 
-  public static refreshAccessToken(refreshToken: string) {
+  public static async refreshAccessToken(refreshToken: string) {
     try {
-      const decoded = jwt.verify(refreshToken, env.JWT_SECRET) as AuthUserPayload;
+      const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as AuthUserPayload & {
+        type?: string;
+      };
+      if (decoded.type !== 'refresh') {
+        throw new Error('Invalid token type.');
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { id: true, email: true, role: true },
+      });
+
+      if (!user) {
+        throw new Error('User no longer exists.');
+      }
+
       const accessToken = jwt.sign(
-        { id: decoded.id, email: decoded.email, role: decoded.role },
+        { id: user.id, email: user.email, role: user.role, type: 'access' },
         env.JWT_SECRET,
-        { expiresIn: env.JWT_ACCESS_EXPIRES_IN as any }
+        { expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
       );
       return { accessToken };
     } catch {
@@ -107,12 +125,12 @@ export class AuthService {
   }
 
   public static generateTokens(payload: AuthUserPayload) {
-    const accessToken = jwt.sign(payload, env.JWT_SECRET, {
-      expiresIn: env.JWT_ACCESS_EXPIRES_IN as any,
+    const accessToken = jwt.sign({ ...payload, type: 'access' }, env.JWT_SECRET, {
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'],
     });
 
-    const refreshToken = jwt.sign(payload, env.JWT_SECRET, {
-      expiresIn: env.JWT_REFRESH_EXPIRES_IN as any,
+    const refreshToken = jwt.sign({ ...payload, type: 'refresh' }, env.JWT_REFRESH_SECRET, {
+      expiresIn: env.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn'],
     });
 
     return { accessToken, refreshToken };

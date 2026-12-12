@@ -35,6 +35,7 @@ async function main() {
       name: 'Sunita Sharma',
       password: authorityPassword,
       role: Role.AUTHORITY,
+      authorityApproved: true,
       jurisdiction: 'Ward 12 - Mumbai',
       phone: '+919876543211',
     },

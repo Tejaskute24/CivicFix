@@ -60,7 +60,7 @@ export class AuthController {
         return;
       }
 
-      const { accessToken } = AuthService.refreshAccessToken(refreshToken);
+      const { accessToken } = await AuthService.refreshAccessToken(refreshToken);
       sendSuccess(res, { accessToken }, 'Access token refreshed.');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Token refresh failed';
@@ -73,7 +73,7 @@ export class AuthController {
       res.clearCookie(REFRESH_COOKIE_NAME, {
         httpOnly: true,
         secure: env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
       });
       sendSuccess(res, null, 'Logged out successfully.');
     } catch (err) {

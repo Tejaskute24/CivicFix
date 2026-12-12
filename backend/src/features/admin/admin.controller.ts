@@ -29,6 +29,26 @@ export class AdminController {
     }
   }
 
+  public static async approveOfficer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await AdminService.approveOfficer(req.params.id);
+      sendSuccess(res, updated, 'Officer approved successfully.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to approve officer';
+      sendError(res, msg, 400, 'OFFICER_APPROVE_FAILED');
+    }
+  }
+
+  public static async rejectOfficer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await AdminService.rejectOfficer(req.params.id);
+      sendSuccess(res, updated, 'Officer rejected.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to reject officer';
+      sendError(res, msg, 400, 'OFFICER_REJECT_FAILED');
+    }
+  }
+
   public static async getAnalytics(req: Request, res: Response, next: NextFunction) {
     try {
       const { category, district } = req.query;

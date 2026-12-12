@@ -19,7 +19,11 @@ export const authenticateToken = (
   }
 
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as AuthUserPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET) as AuthUserPayload & { type?: string };
+    if (decoded.type !== 'access') {
+      sendError(res, 'Invalid token type.', 401, 'INVALID_TOKEN');
+      return;
+    }
     req.user = decoded;
     next();
   } catch (err) {

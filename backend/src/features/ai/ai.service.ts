@@ -1,7 +1,28 @@
 // backend/src/features/ai/ai.service.ts
-import { getGeminiModel, urlToInlinePart } from '../../core/external/gemini';
+import { z } from 'zod';
+import { getGeminiClient, urlToInlinePart } from '../../core/external/gemini';
+import { env } from '../../core/config/env';
 import { memoryCache } from '../../core/cache/memoryCache';
 import { sha256 } from '../../core/utils/hash';
+
+const GEMINI_TIMEOUT_MS = 30_000;
+
+const compareImagesSchema = z.object({
+  similarity: z.number().min(0).max(1),
+  resolved: z.boolean(),
+  reasoning: z.string(),
+});
+
+const duplicateIssueSchema = z.object({
+  isSameIssue: z.boolean(),
+  confidence: z.number().min(0).max(1),
+  reasoning: z.string(),
+});
+
+const categorySchema = z.object({
+  category: z.enum(['POTHOLE', 'STREETLIGHT', 'GARBAGE', 'WATER_LEAKAGE', 'ROAD_DAMAGE', 'OTHER']),
+  confidence: z.number().min(0).max(1),
+});
 
 export interface ImageComparisonResult {
   similarity: number; // 0.0 to 1.0 (higher = more resolved/different)
@@ -44,9 +65,9 @@ export class AIService {
       return { ...cached, cacheHit: true };
     }
 
-    const model = getGeminiModel();
+    const ai = getGeminiClient();
 
-    if (!model) {
+    if (!ai) {
       console.warn('⚠️ Gemini model unavailable. Returning fail-safe comparison result.');
       const fallback: ImageComparisonResult = {
         similarity: 0.0,
@@ -86,13 +107,25 @@ Respond ONLY with valid JSON — no markdown, no backticks:
   "reasoning": "Clear concise explanation of site match and repair status"
 }`;
 
-      const response = await model.generateContent([beforePart, afterPart, prompt]);
-      const text = response.response.text().replace(/```json|```/g, '').trim();
-      const parsed = JSON.parse(text) as {
-        similarity: number;
-        resolved: boolean;
-        reasoning: string;
-      };
+      const response = await ai.models.generateContent({
+        model: env.GEMINI_MODEL,
+        contents: [beforePart, afterPart, prompt],
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: {
+            type: 'object',
+            properties: {
+              similarity: { type: 'number' },
+              resolved: { type: 'boolean' },
+              reasoning: { type: 'string' },
+            },
+            required: ['similarity', 'resolved', 'reasoning'],
+          },
+          httpOptions: { timeout: GEMINI_TIMEOUT_MS },
+        },
+      });
+      const text = (response.text ?? '').trim();
+      const parsed = compareImagesSchema.parse(JSON.parse(text));
 
       const result: ImageComparisonResult = {
         similarity:
@@ -136,9 +169,9 @@ Respond ONLY with valid JSON — no markdown, no backticks:
       return { ...cached, cacheHit: true };
     }
 
-    const model = getGeminiModel();
+    const ai = getGeminiClient();
 
-    if (!model) {
+    if (!ai) {
       const fallback: IssueDuplicateResult = {
         isSameIssue: false,
         confidence: 0.0,
@@ -169,13 +202,25 @@ Respond ONLY with valid JSON — no markdown, no backticks:
 
 "confidence" ranges 0.0 to 1.0. If the photos depict different locations or different defects, output isSameIssue: false and confidence: 0.0.`;
 
-      const response = await model.generateContent([p1Part, p2Part, prompt]);
-      const text = response.response.text().replace(/```json|```/g, '').trim();
-      const parsed = JSON.parse(text) as {
-        isSameIssue: boolean;
-        confidence: number;
-        reasoning: string;
-      };
+      const response = await ai.models.generateContent({
+        model: env.GEMINI_MODEL,
+        contents: [p1Part, p2Part, prompt],
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: {
+            type: 'object',
+            properties: {
+              isSameIssue: { type: 'boolean' },
+              confidence: { type: 'number' },
+              reasoning: { type: 'string' },
+            },
+            required: ['isSameIssue', 'confidence', 'reasoning'],
+          },
+          httpOptions: { timeout: GEMINI_TIMEOUT_MS },
+        },
+      });
+      const text = (response.text ?? '').trim();
+      const parsed = duplicateIssueSchema.parse(JSON.parse(text));
 
       const result: IssueDuplicateResult = {
         isSameIssue: Boolean(parsed.isSameIssue),
@@ -215,8 +260,9 @@ Respond ONLY with valid JSON — no markdown, no backticks:
       return cached;
     }
 
-    const model = getGeminiModel();
-    if (!model) {
+    const ai = getGeminiClient();
+    if (!ai) {
+      console.warn('⚠️ Gemini client unavailable. Returning fallback category.');
       return { category: 'OTHER', confidence: 0.5, aiAvailable: false };
     }
 
@@ -232,9 +278,27 @@ Respond ONLY with valid JSON — no markdown:
   "confidence": 0.95
 }`;
 
-      const response = await model.generateContent([imagePart, prompt]);
-      const text = response.response.text().replace(/```json|```/g, '').trim();
-      const parsed = JSON.parse(text) as CategoryClassificationResult;
+      const response = await ai.models.generateContent({
+        model: env.GEMINI_MODEL,
+        contents: [imagePart, prompt],
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: {
+            type: 'object',
+            properties: {
+              category: {
+                type: 'string',
+                enum: ['POTHOLE', 'STREETLIGHT', 'GARBAGE', 'WATER_LEAKAGE', 'ROAD_DAMAGE', 'OTHER'],
+              },
+              confidence: { type: 'number' },
+            },
+            required: ['category', 'confidence'],
+          },
+          httpOptions: { timeout: GEMINI_TIMEOUT_MS },
+        },
+      });
+      const text = (response.text ?? '').trim();
+      const parsed = categorySchema.parse(JSON.parse(text));
 
       const validCategories = [
         'POTHOLE',

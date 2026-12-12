@@ -1,7 +1,9 @@
 // src/features/complaints/complaints.controller.ts
 import { Request, Response, NextFunction } from 'express';
+import { Role } from '@prisma/client';
 import { ComplaintsService } from './complaints.service';
 import { sendSuccess, sendError } from '../../core/utils/response';
+import { prisma } from '../../core/database/prisma';
 
 export class ComplaintsController {
   public static async createComplaint(req: Request, res: Response, next: NextFunction) {
@@ -39,8 +41,36 @@ export class ComplaintsController {
 
   public static async getComplaintById(req: Request, res: Response, next: NextFunction) {
     try {
+      if (!req.user) {
+        sendError(res, 'Unauthorized', 401, 'UNAUTHORIZED');
+        return;
+      }
+
+      if (req.user.role === Role.AUTHORITY) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: req.user.id },
+          select: { authorityApproved: true },
+        });
+        if (!dbUser?.authorityApproved) {
+          sendError(res, 'Authority account is pending admin approval.', 403, 'AUTHORITY_PENDING_APPROVAL');
+          return;
+        }
+      }
+
       const { id } = req.params;
       const complaint = await ComplaintsService.getComplaintById(id);
+
+      if (req.user.role === Role.CITIZEN && complaint.userId !== req.user.id) {
+        sendError(res, 'Forbidden: You can only view your own complaints.', 403, 'FORBIDDEN');
+        return;
+      }
+
+      if (req.user.role === Role.CITIZEN && complaint.user) {
+        const { email: _e, phone: _p, ...safeUser } = complaint.user as Record<string, unknown>;
+        sendSuccess(res, { ...complaint, user: safeUser });
+        return;
+      }
+
       sendSuccess(res, complaint);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Complaint not found';

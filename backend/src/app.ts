@@ -30,23 +30,29 @@ app.use(helmet());
 app.use(
   cors({
     origin: (origin, callback) => {
-      const allowedOrigins = [
-        env.FRONTEND_URL,
-        'http://localhost:3000',
-        'http://localhost:5173',
-        'http://127.0.0.1:3000',
-        'http://127.0.0.1:5173',
-      ].filter(Boolean);
+      const devOrigins =
+        env.NODE_ENV !== 'production'
+          ? [
+              'http://localhost:3000',
+              'http://localhost:5173',
+              'http://127.0.0.1:3000',
+              'http://127.0.0.1:5173',
+            ]
+          : [];
+      const allowedOrigins = Array.from(
+        new Set([env.FRONTEND_URL, ...env.CORS_ORIGINS, ...devOrigins].filter(Boolean))
+      );
 
-      const isAllowed =
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app');
-
-      if (isAllowed) {
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error(`CORS: Origin '${origin}' is not allowed.`), false);
+        const corsErr = new Error(`CORS: Origin '${origin}' is not allowed.`) as Error & {
+          status?: number;
+          code?: string;
+        };
+        corsErr.status = 403;
+        corsErr.code = 'CORS_NOT_ALLOWED';
+        callback(corsErr, false);
       }
     },
     credentials: true,

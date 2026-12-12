@@ -59,6 +59,21 @@ export const AdminDashboard: React.FC = () => {
     fetchData();
   }, []);
 
+  const handleApproveOfficer = async (userId: string) => {
+    try {
+      await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/admin/users/${userId}/approve`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('civicfix_token') || ''}`,
+        },
+      });
+      toast.success('Officer approved.');
+      fetchData();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to approve officer');
+    }
+  };
+
   const handleRoleChange = async (userId: string, newRole: Role) => {
     try {
       await adminService.updateUser(userId, { role: newRole });
@@ -348,6 +363,14 @@ export const AdminDashboard: React.FC = () => {
                       <option value="AUTHORITY">AUTHORITY</option>
                       <option value="ADMIN">ADMIN</option>
                     </select>
+                    {u.role === 'AUTHORITY' && !(u as any).authorityApproved && (
+                      <button
+                        onClick={() => handleApproveOfficer(u.id)}
+                        className="ml-2 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700"
+                      >
+                        Approve
+                      </button>
+                    )}
                   </td>
                   <td className="py-3 px-3 text-slate-600 font-medium">
                     {u.jurisdiction || 'City-Wide General'}

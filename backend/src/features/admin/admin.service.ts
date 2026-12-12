@@ -268,4 +268,42 @@ export class AdminService {
 
     return flaggedUsers;
   }
+
+  public static async approveOfficer(userId: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error('User not found.');
+    if (user.role !== 'AUTHORITY') throw new Error('User is not an authority officer.');
+
+    return prisma.user.update({
+      where: { id: userId },
+      data: { authorityApproved: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        authorityApproved: true,
+        jurisdiction: true,
+      },
+    });
+  }
+
+  public static async rejectOfficer(userId: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error('User not found.');
+    if (user.role !== 'AUTHORITY') throw new Error('User is not an authority officer.');
+
+    return prisma.user.update({
+      where: { id: userId },
+      data: { authorityApproved: false, role: 'CITIZEN' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        authorityApproved: true,
+        jurisdiction: true,
+      },
+    });
+  }
 }

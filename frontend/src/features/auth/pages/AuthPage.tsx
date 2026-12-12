@@ -92,6 +92,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
           role,
           jurisdiction: role === 'AUTHORITY' ? jurisdiction : undefined,
         });
+        if (role === 'AUTHORITY') {
+          setError('Account created — waiting for admin approval before authority access is enabled.');
+        }
       }
       onSuccess(authedUser);
     } catch (err: any) {

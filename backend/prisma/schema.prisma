@@ -47,8 +47,9 @@ model User {
   name          String
   phone         String?
   password      String                        // bcrypt hash
-  role          Role      @default(CITIZEN)
-  isFlagged     Boolean   @default(false)
+  role              Role      @default(CITIZEN)
+  authorityApproved Boolean   @default(false)
+  isFlagged         Boolean   @default(false)
   flagReason    String?
   jurisdiction  String?                       // ward/zone for AUTHORITY role
   ratnaTotal    Int       @default(0)

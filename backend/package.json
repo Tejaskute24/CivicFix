@@ -9,13 +9,14 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
+    "test": "vitest run",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.21.0",
+    "@google/genai": "^2.32.0",
     "@prisma/client": "^5.19.1",
     "bcrypt": "^5.1.1",
     "cloudinary": "^2.4.0",
@@ -39,9 +40,12 @@
     "@types/morgan": "^1.9.9",
     "@types/multer": "^1.4.12",
     "@types/node": "^20.16.5",
+    "@types/supertest": "^7.2.1",
     "prisma": "^5.19.1",
+    "supertest": "^7.3.2",
     "ts-node": "^10.9.2",
     "tsx": "^4.19.0",
-    "typescript": "^5.5.4"
+    "typescript": "^5.5.4",
+    "vitest": "^4.1.12"
   }
 }
