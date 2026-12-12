@@ -8,7 +8,7 @@
 [![Express](https://img.shields.io/badge/Express-4.19-black.svg)](https://expressjs.com/)
 [![Prisma](https://img.shields.io/badge/Prisma-5.22-darkblue.svg)](https://www.prisma.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-PostGIS-336791.svg)](https://postgis.net/)
-[![Gemini](https://img.shields.io/badge/Google_Gemini-2.0_Flash-orange.svg)](https://ai.google.dev/)
+[![Gemini](https://img.shields.io/badge/Google_Gemini-3.8_Flash-orange.svg)](https://ai.google.dev/)
 
 ---
 
@@ -76,7 +76,7 @@ CIVICFIX/
 ### Core Technologies
 - **Runtime & Language**: Node.js v20+, TypeScript 5.5, Express 4.19
 - **Database & ORM**: PostgreSQL via Supabase with `postgis` & `pg_trgm` extensions, Prisma 5.22
-- **Artificial Intelligence**: Google Gemini 2.0 Flash (`@google/generative-ai`)
+- **Artificial Intelligence**: Google Gemini (`@google/genai`, configurable `GEMINI_MODEL`, default `gemini-3.8-flash`)
 - **Media Storage**: Cloudinary CDN with Multer memory buffer streaming
 - **Caching**: High-performance in-memory TTL caching with automatic expired-key eviction
 - **Security & Validation**: Helmet.js, CORS origin lockdown, bcrypt (saltRounds=10), JSON Web Tokens (JWT), Zod (with strict field validation), and tiered `express-rate-limit`
@@ -145,9 +145,11 @@ cp .env.example .env
 PORT=3001
 NODE_ENV=development
 FRONTEND_URL=http://localhost:3000
+CORS_ORIGINS=http://localhost:3000,http://localhost:5173
 
 # Secrets
 JWT_SECRET=your_super_secret_jwt_key_at_least_32_chars
+JWT_REFRESH_SECRET=your_super_secret_refresh_jwt_key_at_least_32_chars
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 
@@ -157,6 +159,7 @@ DIRECT_URL="postgresql://postgres:[PASSWORD]@[HOST]:5432/postgres"
 
 # AI & Storage
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.8-flash
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
