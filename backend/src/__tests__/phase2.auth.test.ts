@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
-const mockUserFindUnique = vi.fn();
-const mockComplaintFindUnique = vi.fn();
-const mockClusterFindUnique = vi.fn();
+const { mockUserFindUnique, mockComplaintFindUnique, mockClusterFindUnique } = vi.hoisted(() => ({
+  mockUserFindUnique: vi.fn(),
+  mockComplaintFindUnique: vi.fn(),
+  mockClusterFindUnique: vi.fn(),
+}));
 
 vi.mock('../core/config/env', () => ({
   env: {
@@ -132,7 +134,13 @@ describe('Phase 2: Auth and Security', () => {
   });
 
   it('H12: logout clears cookie with matching sameSite option', async () => {
-    const res = await request(app).post('/api/auth/logout');
+    const token = jwt.sign(
+      { id: 'u1', email: 'u1@test.com', role: 'CITIZEN', type: 'access' },
+      env.JWT_SECRET
+    );
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     const setCookie = res.headers['set-cookie']?.[0] || '';
     expect(setCookie).toContain('civicfix_refresh_token=;');

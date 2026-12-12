@@ -8,6 +8,7 @@ vi.mock('../core/config/env', () => ({
     PORT: 3001,
     NODE_ENV: 'test',
     FRONTEND_URL: 'http://localhost:3000',
+    CORS_ORIGINS: [],
     DATABASE_URL: 'postgresql://localhost:5432/test',
     JWT_SECRET: 'test_jwt_secret_at_least_32_characters_long',
     JWT_ACCESS_EXPIRES_IN: '15m',
@@ -163,7 +164,7 @@ describe('Phase 1: Gemini (E6, H1, H2)', () => {
     });
 
     it('returns 403 for CITIZEN role', async () => {
-      const token = jwt.sign({ userId: 'u1', email: 'c@test.com', role: 'CITIZEN' }, secret);
+      const token = jwt.sign({ userId: 'u1', email: 'c@test.com', role: 'CITIZEN', type: 'access' }, secret);
       const res = await request(app)
         .get('/api/ai/health')
         .set('Authorization', `Bearer ${token}`);
@@ -172,7 +173,7 @@ describe('Phase 1: Gemini (E6, H1, H2)', () => {
 
     it('returns 200 with real model name for ADMIN role', async () => {
       mockGenerateContent.mockResolvedValueOnce({ text: 'OK' });
-      const token = jwt.sign({ userId: 'a1', email: 'a@test.com', role: 'ADMIN' }, secret);
+      const token = jwt.sign({ userId: 'a1', email: 'a@test.com', role: 'ADMIN', type: 'access' }, secret);
       const res = await request(app)
         .get('/api/ai/health')
         .set('Authorization', `Bearer ${token}`);
