@@ -70,6 +70,10 @@ export class AuthService {
       throw new Error('Invalid email or password.');
     }
 
+    if (user.accountStatus === 'SUSPENDED') {
+      throw new Error('Account is suspended. Please contact an administrator.');
+    }
+
     if (user.isFlagged) {
       // Still allow login, but inform that account is subject to review
     }
@@ -106,11 +110,11 @@ export class AuthService {
 
       const user = await prisma.user.findUnique({
         where: { id: decoded.id },
-        select: { id: true, email: true, role: true },
+        select: { id: true, email: true, role: true, accountStatus: true },
       });
 
-      if (!user) {
-        throw new Error('User no longer exists.');
+      if (!user || user.accountStatus === 'SUSPENDED') {
+        throw new Error('User no longer exists or is suspended.');
       }
 
       const accessToken = jwt.sign(
