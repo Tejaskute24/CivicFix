@@ -49,6 +49,26 @@ export class AdminController {
     }
   }
 
+  public static async releaseSpamComplaint(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await AdminService.releaseSpamComplaint(req.params.id, req.user!.id);
+      sendSuccess(res, updated, 'Complaint released from spam hold.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to release complaint';
+      sendError(res, msg, 400, 'SPAM_RELEASE_FAILED');
+    }
+  }
+
+  public static async rejectSpamComplaint(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await AdminService.rejectSpamComplaint(req.params.id, req.user!.id);
+      sendSuccess(res, updated, 'Spam complaint rejected.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to reject spam complaint';
+      sendError(res, msg, 400, 'SPAM_REJECT_FAILED');
+    }
+  }
+
   public static async getAnalytics(req: Request, res: Response, next: NextFunction) {
     try {
       const { category, district } = req.query;

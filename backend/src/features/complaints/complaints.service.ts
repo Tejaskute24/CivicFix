@@ -24,7 +24,13 @@ export class ComplaintsService {
       description,
     };
 
-    const photoHash = sha256(photoUrl);
+    const upload = await prisma.upload.findUnique({
+      where: { url: photoUrl },
+    });
+    if (!upload || upload.userId !== userId) {
+      throw new Error('UNKNOWN_UPLOAD: Photo must be uploaded by the submitting user.');
+    }
+    const photoHash = upload.sha256;
 
     // 1. Run spam heuristic checks
     const spamCheck = await SpamService.checkSpamPatterns(
@@ -34,13 +40,28 @@ export class ComplaintsService {
       photoHash
     );
 
-    let initialStatus: ComplaintStatus = ComplaintStatus.SUBMITTED;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { accountStatus: true, isFlagged: true },
+    });
+    if (!user) {
+      throw new Error('User not found.');
+    }
+    if (user.accountStatus === 'SUSPENDED') {
+      throw new Error('Account is suspended and cannot submit complaints.');
+    }
+
+    const isSpamHeld =
+      spamCheck.isSpam || user.accountStatus === 'UNDER_REVIEW' || user.isFlagged;
+    const initialStatus: ComplaintStatus = isSpamHeld
+      ? ComplaintStatus.UNDER_REVIEW
+      : ComplaintStatus.SUBMITTED;
 
     if (spamCheck.isSpam) {
-      initialStatus = ComplaintStatus.UNDER_REVIEW;
       await prisma.user.update({
         where: { id: userId },
         data: {
+          accountStatus: 'UNDER_REVIEW',
           isFlagged: true,
           flagReason: spamCheck.reason,
         },
@@ -48,53 +69,76 @@ export class ComplaintsService {
       console.warn(`🚨 Flagged complaint as SPAM for user ${userId}: ${spamCheck.reason}`);
     }
 
-    // 2. Perform duplicate clustering & priority scoring
-    const clusterResult = await ClusteringService.clusterComplaint({
-      id: '',
-      lat: data.lat,
-      lng: data.lng,
-      photoUrl: data.photoUrl,
-      category: data.category,
-    });
+    // 2. Read-only cluster matching outside transaction (only for non-held complaints)
+    const matchedClusterId = isSpamHeld
+      ? null
+      : await ClusteringService.findMatchingCluster({
+          lat: data.lat,
+          lng: data.lng,
+          photoUrl: data.photoUrl,
+          category: data.category,
+        });
 
-    // 3. Create Complaint record
-    const complaint = await prisma.complaint.create({
-      data: {
-        userId,
-        category: data.category,
-        description: data.description,
-        photoUrl: data.photoUrl,
-        photoHash,
-        lat: data.lat,
-        lng: data.lng,
-        address: data.address,
-        status: initialStatus,
-        clusterId: clusterResult.clusterId,
-        isSeed: clusterResult.isSeed,
-        statusHistory: {
-          create: {
-            oldStatus: ComplaintStatus.SUBMITTED,
-            newStatus: initialStatus,
-            changedById: userId,
-            notes: spamCheck.isSpam
-              ? `Flagged for manual review: ${spamCheck.reason}`
-              : 'Complaint submitted by citizen.',
+    // 3. Atomic transaction: attach/create cluster, create complaint, sync count & priority
+    const complaint = await prisma.$transaction(async (tx) => {
+      const clusterResult = isSpamHeld
+        ? { clusterId: null as string | null, isSeed: false }
+        : await ClusteringService.attachOrCreate(
+            tx,
+            { lat: data.lat, lng: data.lng, category: data.category },
+            matchedClusterId
+          );
+
+      const created = await tx.complaint.create({
+        data: {
+          userId,
+          category: data.category,
+          description: data.description,
+          photoUrl: data.photoUrl,
+          photoHash,
+          lat: data.lat,
+          lng: data.lng,
+          address: data.address,
+          status: initialStatus,
+          isSpamHeld,
+          clusterId: clusterResult.clusterId,
+          isSeed: clusterResult.isSeed,
+          statusHistory: {
+            create: {
+              oldStatus: ComplaintStatus.SUBMITTED,
+              newStatus: initialStatus,
+              changedById: userId,
+              notes: spamCheck.isSpam
+                ? `Flagged for manual review: ${spamCheck.reason}`
+                : 'Complaint submitted by citizen.',
+            },
           },
         },
-      },
-      include: {
-        cluster: true,
-        statusHistory: true,
-      },
+        include: {
+          cluster: true,
+          statusHistory: true,
+        },
+      });
+
+      if (clusterResult.clusterId) {
+        await ClusteringService.syncClusterCount(tx, clusterResult.clusterId);
+        await PriorityService.recalculate(clusterResult.clusterId, tx);
+      }
+
+      return created;
     });
 
-    // 4. Award Ratna civic points
-    await RatnaService.award(userId, RatnaEvent.COMPLAINT_SUBMITTED, complaint.id);
-    if (!spamCheck.isSpam) {
-      await RatnaService.award(userId, RatnaEvent.QUALITY_PHOTO, complaint.id);
-    }
-    if (!clusterResult.isSeed) {
-      await RatnaService.award(userId, RatnaEvent.CLUSTER_JOINED, complaint.id);
+    // 4. Award Ratna civic points after transaction commits (non-blocking)
+    if (!isSpamHeld) {
+      try {
+        await RatnaService.award(userId, RatnaEvent.COMPLAINT_SUBMITTED, complaint.id);
+        await RatnaService.award(userId, RatnaEvent.QUALITY_PHOTO, complaint.id);
+        if (complaint.clusterId && !complaint.isSeed) {
+          await RatnaService.award(userId, RatnaEvent.CLUSTER_JOINED, complaint.id);
+        }
+      } catch (err) {
+        console.warn('Ratna award failed after complaint creation:', err);
+      }
     }
 
     MapService.invalidateCache();
@@ -183,6 +227,10 @@ export class ComplaintsService {
     });
     if (user?.accountStatus === 'SUSPENDED') {
       throw new Error('Account is suspended and cannot confirm resolutions.');
+    }
+
+    if (complaint.isSpamHeld) {
+      throw new Error('Spam-held complaints cannot be confirmed.');
     }
 
     if (!complaint.resolution) {

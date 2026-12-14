@@ -68,8 +68,23 @@ model User {
   assignedBy    ComplaintAssignment[] @relation("AssignedBy")
   ratnaLedger   RatnaLedger[]
   coupons       Coupon[]
+  uploads       Upload[]
 
   @@map("users")
+}
+
+model Upload {
+  id        String   @id @default(cuid())
+  userId    String
+  url       String   @unique
+  publicId  String
+  sha256    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sha256])
+  @@map("uploads")
 }
 
 model ComplaintCluster {
@@ -102,6 +117,7 @@ model Complaint {
   lng             Float
   address         String?
   isSeed          Boolean                @default(false)  // first in cluster
+  isSpamHeld      Boolean                @default(false)
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
 

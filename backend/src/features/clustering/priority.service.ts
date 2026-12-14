@@ -1,6 +1,6 @@
 // src/features/clustering/priority.service.ts
 import { prisma } from '../../core/database/prisma';
-import { ComplaintCategory } from '@prisma/client';
+import { ComplaintCategory, ComplaintStatus, Prisma } from '@prisma/client';
 
 const SENSITIVE_RADIUS_HIGH_METERS = 500;
 const SENSITIVE_RADIUS_MED_METERS = 1000;
@@ -37,10 +37,21 @@ export class PriorityService {
    * 3. Proximity (25%): Proximity to schools and hospitals (<=500m -> 1.0, <=1000m -> 0.5).
    * 4. Aging (15%): Category-aware SLA breach progression (ageInDays / SLA_DAYS).
    */
-  public static async recalculate(clusterId: string): Promise<number> {
-    const cluster = await prisma.complaintCluster.findUnique({
+  public static async recalculate(clusterId: string, tx?: Prisma.TransactionClient): Promise<number> {
+    const db = tx ?? prisma;
+    const cluster = await db.complaintCluster.findUnique({
       where: { id: clusterId },
-      include: { complaints: true },
+      include: { complaints: { where: { isSpamHeld: false } } },
+    });
+
+    if (!cluster) return 0;
+
+    const activeCount = await db.complaint.count({
+      where: {
+        clusterId,
+        isSpamHeld: false,
+        status: { notIn: [ComplaintStatus.RESOLVED, ComplaintStatus.REJECTED] },
+      },
     });
 
     if (!cluster) return 0;

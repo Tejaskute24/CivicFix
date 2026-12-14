@@ -263,7 +263,7 @@ export class AdminService {
         flagReason: true,
         createdAt: true,
         complaints: {
-          where: { status: ComplaintStatus.UNDER_REVIEW },
+          where: { isSpamHeld: true },
           select: {
             id: true,
             category: true,
@@ -311,6 +311,71 @@ export class AdminService {
         role: true,
         authorityApproved: true,
         jurisdiction: true,
+      },
+    });
+  }
+
+  public static async releaseSpamComplaint(complaintId: string, adminId: string) {
+    const complaint = await prisma.complaint.findUnique({ where: { id: complaintId } });
+    if (!complaint) throw new Error('Complaint not found.');
+
+    const { ClusteringService } = await import('../clustering/clustering.service');
+    const { PriorityService } = await import('../clustering/priority.service');
+
+    const matchedClusterId = await ClusteringService.findMatchingCluster({
+      lat: complaint.lat,
+      lng: complaint.lng,
+      photoUrl: complaint.photoUrl,
+      category: complaint.category,
+    });
+
+    return prisma.$transaction(async (tx) => {
+      const clusterRes = await ClusteringService.attachOrCreate(
+        tx,
+        { lat: complaint.lat, lng: complaint.lng, category: complaint.category },
+        matchedClusterId
+      );
+
+      const updated = await tx.complaint.update({
+        where: { id: complaintId },
+        data: {
+          isSpamHeld: false,
+          status: ComplaintStatus.SUBMITTED,
+          clusterId: clusterRes.clusterId,
+          isSeed: clusterRes.isSeed,
+          statusHistory: {
+            create: {
+              oldStatus: complaint.status,
+              newStatus: ComplaintStatus.SUBMITTED,
+              changedById: adminId,
+              notes: 'Released from spam hold by admin.',
+            },
+          },
+        },
+      });
+
+      await ClusteringService.syncClusterCount(tx, clusterRes.clusterId);
+      await PriorityService.recalculate(clusterRes.clusterId, tx);
+      return updated;
+    });
+  }
+
+  public static async rejectSpamComplaint(complaintId: string, adminId: string) {
+    const complaint = await prisma.complaint.findUnique({ where: { id: complaintId } });
+    if (!complaint) throw new Error('Complaint not found.');
+
+    return prisma.complaint.update({
+      where: { id: complaintId },
+      data: {
+        status: ComplaintStatus.REJECTED,
+        statusHistory: {
+          create: {
+            oldStatus: complaint.status,
+            newStatus: ComplaintStatus.REJECTED,
+            changedById: adminId,
+            notes: 'Rejected as spam by admin.',
+          },
+        },
       },
     });
   }

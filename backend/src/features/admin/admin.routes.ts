@@ -19,6 +19,8 @@ router.patch('/users/:id', validate(updateUserSchema), AdminController.updateUse
 router.patch('/users/:id/status', validate(updateUserStatusSchema), AdminController.updateUser);
 router.post('/users/:id/approve', AdminController.approveOfficer);
 router.post('/users/:id/reject', AdminController.rejectOfficer);
+router.post('/complaints/:id/release', AdminController.releaseSpamComplaint);
+router.post('/complaints/:id/reject-spam', AdminController.rejectSpamComplaint);
 
 router.get('/analytics', AdminController.getAnalytics);
 router.get('/spam', AdminController.getSpamReport);

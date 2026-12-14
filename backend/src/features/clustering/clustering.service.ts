@@ -1,14 +1,19 @@
 // src/features/clustering/clustering.service.ts
-import { ComplaintCategory, ComplaintStatus } from '@prisma/client';
+import { ComplaintCategory, ComplaintStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../core/database/prisma';
 import { AIService } from '../ai/ai.service';
-import { PriorityService } from './priority.service';
 
+export const SIMILARITY_THRESHOLD = 0.75;
 const CLUSTER_RADIUS_METERS = 500;
-const SIMILARITY_THRESHOLD = 0.75;
+const AI_FALLBACK_RADIUS_METERS = 100;
+const AI_DEADLINE_MS = 12_000;
 
-export interface ComplaintInputData {
-  id: string;
+let aiFallbacksSinceBoot = 0;
+export function getAiFallbacksCount(): number {
+  return aiFallbacksSinceBoot;
+}
+
+export interface ClusterInputData {
   lat: number;
   lng: number;
   photoUrl: string;
@@ -17,17 +22,11 @@ export interface ComplaintInputData {
 
 export class ClusteringService {
   /**
-   * Implements ADR-007:
-   * 1. Query PostGIS for open clusters within 500m of the same category.
-   * 2. Compare photo with the seed photo of candidate clusters using Gemini Vision.
-   * 3. Attach if similarity >= 0.75, else seed a new cluster.
-   * 4. Recalculate priority score.
+   * Read-only: finds up to 2 nearest open clusters within 500m and compares via AI (12s deadline).
+   * Falls back to nearest cluster within 100m if AI is unavailable or times out.
    */
-  public static async clusterComplaint(complaint: ComplaintInputData): Promise<{
-    clusterId: string;
-    isSeed: boolean;
-  }> {
-    let candidateClusterIds: string[] = [];
+  public static async findMatchingCluster(complaint: ClusterInputData): Promise<string | null> {
+    let candidates: Array<{ id: string; distance: number }> = [];
 
     try {
       const nearby = await prisma.$queryRaw<Array<{ id: string; distance: number }>>`
@@ -45,14 +44,12 @@ export class ClusteringService {
                 ${CLUSTER_RADIUS_METERS}
               )
         ORDER BY distance ASC
-        LIMIT 5;
+        LIMIT 2;
       `;
-
       if (nearby && nearby.length > 0) {
-        candidateClusterIds = nearby.map((c) => c.id);
+        candidates = nearby;
       }
-    } catch (err) {
-      // Fallback for non-PostGIS local SQLite or basic PG: approximate distance filtering
+    } catch {
       const openClusters = await prisma.complaintCluster.findMany({
         where: {
           category: complaint.category,
@@ -60,55 +57,102 @@ export class ClusteringService {
         },
       });
 
-      for (const c of openClusters) {
-        const dLat = (c.centroidLat - complaint.lat) * 111000;
-        const dLng =
-          (c.centroidLng - complaint.lng) *
-          111000 *
-          Math.cos((complaint.lat * Math.PI) / 180);
-        const dist = Math.sqrt(dLat * dLat + dLng * dLng);
-        if (dist <= CLUSTER_RADIUS_METERS) {
-          candidateClusterIds.push(c.id);
-        }
+      candidates = openClusters
+        .map((c) => {
+          const dLat = (c.centroidLat - complaint.lat) * 111000;
+          const dLng =
+            (c.centroidLng - complaint.lng) *
+            111000 *
+            Math.cos((complaint.lat * Math.PI) / 180);
+          return { id: c.id, distance: Math.sqrt(dLat * dLat + dLng * dLng) };
+        })
+        .filter((c) => c.distance <= CLUSTER_RADIUS_METERS)
+        .sort((a, b) => a.distance - b.distance)
+        .slice(0, 2);
+    }
+
+    if (candidates.length === 0) return null;
+
+    const clustersWithSeeds = await prisma.complaintCluster.findMany({
+      where: { id: { in: candidates.map((c) => c.id) } },
+      include: {
+        complaints: {
+          where: { isSeed: true, isSpamHeld: false },
+          take: 1,
+          select: { photoUrl: true },
+        },
+      },
+    });
+
+    const seedMap = new Map<string, string>();
+    for (const cl of clustersWithSeeds) {
+      if (cl.complaints[0]?.photoUrl) {
+        seedMap.set(cl.id, cl.complaints[0].photoUrl);
       }
     }
 
-    // If no candidate clusters within 500m, create a new seed cluster
-    if (candidateClusterIds.length === 0) {
-      return this.createNewCluster(complaint);
-    }
-
-    // Check candidate clusters with AI image comparison
-    for (const clusterId of candidateClusterIds) {
-      const cluster = await prisma.complaintCluster.findUnique({
-        where: { id: clusterId },
-        include: {
-          complaints: {
-            where: { isSeed: true },
-            take: 1,
-          },
-        },
+    const comparisons = candidates
+      .filter((c) => seedMap.has(c.id))
+      .map(async (c) => {
+        const res = await AIService.arePhotosSameIssue(seedMap.get(c.id)!, complaint.photoUrl);
+        return { clusterId: c.id, distance: c.distance, ...res };
       });
 
-      const seedComplaint = cluster?.complaints[0];
-      if (!seedComplaint?.photoUrl) continue;
+    if (comparisons.length === 0) return null;
 
-      const { isSameIssue, confidence } = await AIService.arePhotosSameIssue(
-        seedComplaint.photoUrl,
-        complaint.photoUrl
-      );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const settled = await Promise.race([
+        Promise.allSettled(comparisons),
+        new Promise<'TIMEOUT'>((resolve) => {
+          timer = setTimeout(() => resolve('TIMEOUT'), AI_DEADLINE_MS);
+        }),
+      ]);
 
-      if (isSameIssue && confidence >= SIMILARITY_THRESHOLD) {
-        return this.attachToExistingCluster(complaint, clusterId);
+      if (settled === 'TIMEOUT') {
+        aiFallbacksSinceBoot++;
+        console.warn(JSON.stringify({ event: 'ai_fallback', reason: 'deadline_exceeded' }));
+        return candidates[0].distance <= AI_FALLBACK_RADIUS_METERS ? candidates[0].id : null;
       }
-    }
 
-    // No similar images matched the threshold
-    return this.createNewCluster(complaint);
+      let anyAiAvailable = false;
+      for (const item of settled) {
+        if (item.status === 'fulfilled') {
+          if (item.value.aiAvailable) anyAiAvailable = true;
+          if (item.value.isSameIssue && item.value.confidence >= SIMILARITY_THRESHOLD) {
+            return item.value.clusterId;
+          }
+        }
+      }
+
+      if (!anyAiAvailable) {
+        aiFallbacksSinceBoot++;
+        console.warn(JSON.stringify({ event: 'ai_fallback', reason: 'ai_unavailable' }));
+        return candidates[0].distance <= AI_FALLBACK_RADIUS_METERS ? candidates[0].id : null;
+      }
+
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
-  private static async createNewCluster(complaint: ComplaintInputData) {
-    const cluster = await prisma.complaintCluster.create({
+  /**
+   * Transactional: locks target cluster (if matched) or creates a new cluster.
+   */
+  public static async attachOrCreate(
+    tx: Prisma.TransactionClient,
+    complaint: Pick<ClusterInputData, 'lat' | 'lng' | 'category'>,
+    matchedClusterId: string | null
+  ): Promise<{ clusterId: string; isSeed: boolean }> {
+    if (matchedClusterId) {
+      await tx.$queryRaw`
+        SELECT id FROM complaint_clusters WHERE id = ${matchedClusterId} FOR UPDATE
+      `;
+      return { clusterId: matchedClusterId, isSeed: false };
+    }
+
+    const cluster = await tx.complaintCluster.create({
       data: {
         centroidLat: complaint.lat,
         centroidLng: complaint.lng,
@@ -117,54 +161,43 @@ export class ClusteringService {
         status: ComplaintStatus.SUBMITTED,
       },
     });
-
-    await PriorityService.recalculate(cluster.id);
-
     return { clusterId: cluster.id, isSeed: true };
   }
 
-  private static async attachToExistingCluster(
-    complaint: ComplaintInputData,
+  public static async syncClusterCount(
+    tx: Prisma.TransactionClient,
     clusterId: string
-  ) {
-    const cluster = await prisma.complaintCluster.findUnique({
-      where: { id: clusterId },
-      include: { complaints: true },
+  ): Promise<number> {
+    const count = await tx.complaint.count({
+      where: { clusterId, isSpamHeld: false },
     });
-
-    if (!cluster) {
-      return this.createNewCluster(complaint);
-    }
-
-    const totalCount = cluster.complaintCount + 1;
-    // Calculate new average centroid
-    const newLat = (cluster.centroidLat * cluster.complaintCount + complaint.lat) / totalCount;
-    const newLng = (cluster.centroidLng * cluster.complaintCount + complaint.lng) / totalCount;
-
-    await prisma.complaintCluster.update({
+    await tx.complaintCluster.update({
       where: { id: clusterId },
-      data: {
-        complaintCount: { increment: 1 },
-        centroidLat: newLat,
-        centroidLng: newLng,
-      },
+      data: { complaintCount: count },
     });
-
-    await PriorityService.recalculate(clusterId);
-
-    return { clusterId, isSeed: false };
+    return count;
   }
 
-  /**
-   * Synchronizes cluster status based on the statuses of all its constituent complaints.
-   * If all complaints are terminal (RESOLVED or REJECTED), the cluster status transitions to match.
-   */
+  public static async clusterComplaint(complaint: ClusterInputData & { id?: string }) {
+    const matchedId = await this.findMatchingCluster(complaint);
+    return prisma.$transaction(async (tx) => {
+      const res = await this.attachOrCreate(tx, complaint, matchedId);
+      await this.syncClusterCount(tx, res.clusterId);
+      return res;
+    });
+  }
+
   public static async syncClusterStatus(clusterId: string): Promise<void> {
     if (!clusterId) return;
 
     const cluster = await prisma.complaintCluster.findUnique({
       where: { id: clusterId },
-      include: { complaints: { select: { status: true } } },
+      include: {
+        complaints: {
+          where: { isSpamHeld: false },
+          select: { status: true },
+        },
+      },
     });
 
     if (!cluster || !cluster.complaints.length) return;

@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import { env } from './core/config/env';
 import { globalApiLimiter } from './core/middleware/rateLimiter';
 import { errorHandler } from './core/middleware/errorHandler';
+import { getAiFallbacksCount } from './features/clustering/clustering.service';
 
 // Feature route modules
 import authRoutes from './features/auth/auth.routes';
@@ -69,6 +70,7 @@ app.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
     service: 'CivicFix API',
     uptime: process.uptime(),
+    aiFallbacks: getAiFallbacksCount(),
   });
 });
 
