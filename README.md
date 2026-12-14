@@ -28,7 +28,7 @@ Citizens frequently encounter urban civic issues — potholes, broken streetligh
 
 - ⚡ **60-Second Citizen Reporting**: Citizens take a photo with GPS location, pick a category, and submit.
 - 🎯 **PostGIS Geospatial Deduplication**: Automatically groups incoming reports with open issues within **500 meters** of the same category.
-- 🧠 **Multimodal AI Visual Similarity (Gemini 2.0 Flash)**: Compares complaint photos to prevent duplicates and evaluate before/after repair verification.
+- 🧠 **Multimodal AI Visual Similarity (`gemini-3.8-flash`)**: Compares complaint photos to prevent duplicates and evaluate before/after repair verification.
 - 📊 **Intelligent Priority Scoring (1–100)**: Automatically prioritizes complaints using a realistic 4-factor model: Inherent Hazard Baseline (35%), Consensus Volume Log-Curve (25%), Proximity to Schools/Hospitals (25%), and Category SLA Breach Progression (15%).
 - 🛡️ **Anti-Spam & Fraud Engine**: Detects burst submissions, duplicate image hashes, and high-frequency geo-spam.
 - 🔍 **Closed-Loop Resolution Verification**: Requires an after-repair photo evaluated by Gemini Vision, backed by a citizen confirm/reject validation loop.
@@ -44,6 +44,11 @@ CivicFix is designed around a **Feature-Based (Vertical Slice / Modular Domain)*
 CIVICFIX/
 ├── .gitignore
 ├── README.md
+├── frontend/
+│   ├── public/hero/             # Hero background asset
+│   └── src/
+│       ├── core/                # API client, AuthContext, Navbar, shared types
+│       └── features/            # home, auth, complaints, authority, map, admin, ratna, analytics, settings
 └── backend/
     ├── prisma/
     │   ├── schema.prisma        # PostgreSQL + PostGIS models & spatial extensions
@@ -56,7 +61,7 @@ CIVICFIX/
         │   ├── cache/           # Native in-memory TTL cache (replaces Redis)
         │   ├── config/          # Fail-fast env loader & validator
         │   ├── database/        # Singleton PrismaClient
-        │   ├── external/        # Gemini 2.0 Flash & Cloudinary SDK clients
+        │   ├── external/        # Gemini (`gemini-3.8-flash`) & Cloudinary SDK clients
         │   ├── middleware/      # JWT auth, RBAC, tiered rate limiters, Zod validator, Multer
         │   ├── types/           # Global interfaces (APIResponse, APIError)
         │   └── utils/           # Response helpers & sha256 hashing
@@ -119,7 +124,7 @@ Flags accounts as `UNDER_REVIEW` if any trigger fires:
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-- Node.js 18+ & npm
+- Node.js 20.x (`>=20.0.0 <21.0.0`) & npm
 - PostgreSQL database with PostGIS enabled (e.g. Supabase)
 - Google Gemini API Key ([Google AI Studio](https://aistudio.google.com/))
 - Cloudinary Account ([Cloudinary](https://cloudinary.com/))
@@ -188,6 +193,15 @@ npm run dev
 
 Server boots on `http://localhost:3001` with active health monitoring at `http://localhost:3001/health`.
 
+### 6. Launch Frontend (in a separate terminal)
+```bash
+cd CivicFix/frontend
+npm install
+npm run dev
+```
+
+Frontend boots on `http://localhost:3000` and proxies `/api` to `http://localhost:3001`.
+
 ---
 
 ## 🔑 Demo Credentials
@@ -226,6 +240,7 @@ All responses return standard envelopes:
 
 ### Authority Triage (`/api/authority`)
 - `GET /queue` — Priority-sorted complaint queue (filters by category, status, ward)
+- `GET /staff` — List approved authority officers for assignment
 - `PUT /complaints/:id/status` — Update complaint status
 - `POST /complaints/:id/assign` — Assign complaint to field staff
 - `POST /complaints/:id/resolve` — Submit after-repair photo and trigger AI verification
@@ -234,18 +249,27 @@ All responses return standard envelopes:
 - `GET /api/clusters` — List all open complaint clusters with priority scores
 - `GET /api/clusters/:id` — View cluster detail with member complaints
 - `GET /api/map/complaints` — Clustered GeoJSON FeatureCollection (cached 60s, Mumbai centered)
+- `GET /api/map/summary` — Public map summary counts
+- `GET /api/map/analytics` — Public aggregate city analytics (no PII or `flaggedUsersCount`)
 
 ### Multimodal AI & Storage (`/api/ai`, `/api/upload`)
-- `GET /api/ai/health` — Gemini API connectivity and model status probe
+- `GET /api/ai/health` — Admin-only Gemini API connectivity and model status probe
+- `POST /api/ai/categorize` — Auto-categorize an uploaded complaint image
 - `POST /api/upload` — Upload image file (max 5MB) to Cloudinary
 - `POST /api/ai/compare-images` — Manual before/after repair comparison tool
 
 ### Admin & Ratna Rewards (`/api/admin`, `/api/ratna`)
-- `GET /users` — List all accounts with complaint counts and flag status
-- `PATCH /users/:id` — Update user roles or flag/unflag accounts
-- `GET /analytics` — Resolution rates, category distribution, average priority score
-- `GET /spam` — View flagged accounts with spam detection logs
-- `GET /api/ratna/ledger` — Citizen Ratna civic points ledger & redemption coupons
+- `GET /api/admin/users` — List all accounts with complaint counts and flag status
+- `PATCH /api/admin/users/:id` — Update user roles, account status, or flag/unflag accounts
+- `POST /api/admin/users/:id/approve` — Approve a pending authority officer
+- `POST /api/admin/users/:id/reject` — Reject a pending authority officer
+- `GET /api/admin/analytics` — Admin resolution rates, category distribution, average priority score
+- `GET /api/admin/spam` — View flagged accounts with spam detection logs
+- `POST /api/admin/recalculate-priorities` — Recalculate priority scores for open clusters
+- `GET /api/ratna/leaderboard` — Citywide or ward-scoped Ratna leaderboard
+- `GET /api/ratna/me` — Current user's Ratna stats, tier, ledger, and coupons
+- `GET /api/ratna/balance` — Current user's Ratna balance
+- `POST /api/ratna/redeem` — Redeem Ratna points for a partner coupon
 
 ---
 
@@ -253,10 +277,10 @@ All responses return standard envelopes:
 
 - **OWASP Compliance**: Parameterized SQL queries via Prisma ORM block injection attacks.
 - **Reverse-Proxy Aware Rate Limiting**: `app.set('trust proxy', 1)` correctly parses real client IPs behind cloud load balancers (Render, Vercel, AWS ALB).
-- **Graceful Rate Limiting**: All public endpoints enforce sensible rate limits with `skipSuccessfulRequests: true` and composite `IP + email` keys, preventing one user's failed attempts from locking out other systems or legitimate logins. Returns standard JSON `429` with `Retry-After` headers.
+- **Graceful Rate Limiting**: Public and authenticated endpoints enforce rate limits returning standard JSON `429` with `Retry-After` headers; `POST /api/auth/login` specifically uses `skipSuccessfulRequests: true` and a composite `IP + email` key.
 - **Strict Schema Filtering**: All mutating payloads are validated with Zod `.strict()` to reject unauthorized or rogue injected fields.
-- **Token Hygiene**: Short-lived (15m) access tokens live in memory; long-lived (7d) refresh tokens are sealed in `httpOnly`, `SameSite=Strict` cookies.
-- **Zero Secrets in Code**: Environment validator verifies all required credentials fail-fast at boot time; `.env` is permanently excluded from Git.
+- **Token Hygiene**: Short-lived (15m) access tokens live in memory; long-lived (7d) refresh tokens are sealed in `httpOnly`, `SameSite` cookies.
+- **Zero Secrets in Code**: Environment validator fails fast at boot when `NODE_ENV=production` and any required credential is missing; `.env` is permanently excluded from Git.
 
 ---
 
