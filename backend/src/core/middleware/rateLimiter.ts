@@ -24,10 +24,10 @@ const createRateLimiter = (
   });
 };
 
-// 1. Auth Login: 50 requests / 15 minutes, skips successful logins so only failed attempts count
+// 1. Auth Login: 3 failed attempts / 15 minutes, skips successful logins
 export const authLoginLimiter = createRateLimiter(
   15 * 60 * 1000,
-  50,
+  3,
   'Too many failed login attempts. Please try again after 15 minutes.',
   {
     skipSuccessfulRequests: true,
