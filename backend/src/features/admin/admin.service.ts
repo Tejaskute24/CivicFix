@@ -1,6 +1,7 @@
 // src/features/admin/admin.service.ts
 import { ComplaintCategory, ComplaintStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../core/database/prisma';
+import { memoryCache } from '../../core/cache/memoryCache';
 import { UpdateUserInput } from './admin.schema';
 
 export interface AnalyticsFilters {
@@ -186,7 +187,7 @@ export class AdminService {
             3600000
           ).toFixed(1)
         )
-        : 18.4;
+        : null;
 
     // Aggregate Ward Performance from real authority jurisdiction & assignments
     const wardMap = new Map<string, {

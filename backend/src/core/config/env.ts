@@ -71,5 +71,15 @@ export function validateEnv(): void {
         `🚨 CRITICAL SECURITY FAULT: Missing required environment variables in production: ${missing.join(', ')}`
       );
     }
+
+    if (env.JWT_SECRET.length < 32 || env.JWT_REFRESH_SECRET.length < 32) {
+      throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be at least 32 characters in production.');
+    }
+    if (env.JWT_SECRET === env.JWT_REFRESH_SECRET) {
+      throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be different in production.');
+    }
+    if (env.CORS_ORIGINS.length === 0) {
+      console.warn('⚠️ CORS_ORIGINS is empty in production; only FRONTEND_URL will be allowed.');
+    }
   }
 }

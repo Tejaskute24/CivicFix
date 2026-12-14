@@ -2,14 +2,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { Role } from '@prisma/client';
 import { sendError } from '../utils/response';
-import { prisma } from '../database/prisma';
 
 /**
  * Role-Based Access Control Middleware.
- * Ensures the authenticated user possesses one of the allowed roles.
+ * Ensures the authenticated user possesses one of the allowed roles
+ * and that AUTHORITY accounts are admin-approved.
  */
 export const requireRole = (...allowedRoles: Role[]) => {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       sendError(res, 'Authentication required.', 401, 'UNAUTHORIZED');
       return;
@@ -25,21 +25,15 @@ export const requireRole = (...allowedRoles: Role[]) => {
       return;
     }
 
-    if (req.user.role === Role.AUTHORITY) {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: req.user.id },
-        select: { role: true, authorityApproved: true },
-      });
-
-      if (!dbUser || dbUser.role !== Role.AUTHORITY || !dbUser.authorityApproved) {
-        sendError(
-          res,
-          'Authority account is pending admin approval.',
-          403,
-          'AUTHORITY_PENDING_APPROVAL'
-        );
-        return;
-      }
+    const userWithApproval = req.user as typeof req.user & { authorityApproved?: boolean };
+    if (req.user.role === Role.AUTHORITY && !userWithApproval.authorityApproved) {
+      sendError(
+        res,
+        'Authority account is pending admin approval.',
+        403,
+        'AUTHORITY_PENDING_APPROVAL'
+      );
+      return;
     }
 
     next();

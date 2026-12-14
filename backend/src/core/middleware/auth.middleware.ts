@@ -1,15 +1,24 @@
 // src/core/middleware/auth.middleware.ts
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { Role } from '@prisma/client';
 import { env } from '../config/env';
 import { sendError } from '../utils/response';
 import { AuthUserPayload } from '../types';
+import { memoryCache } from '../cache/memoryCache';
+import { prisma } from '../database/prisma';
 
-export const authenticateToken = (
+interface CachedAuthUser {
+  role: Role;
+  accountStatus: 'ACTIVE' | 'UNDER_REVIEW' | 'SUSPENDED';
+  authorityApproved: boolean;
+}
+
+export const authenticateToken = async (
   req: Request,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
 
@@ -24,9 +33,36 @@ export const authenticateToken = (
       sendError(res, 'Invalid token type.', 401, 'INVALID_TOKEN');
       return;
     }
-    req.user = decoded;
+
+    const cacheKey = `authuser:${decoded.id}`;
+    let authUser = memoryCache.get<CachedAuthUser>(cacheKey);
+    if (!authUser) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { role: true, accountStatus: true, authorityApproved: true },
+      });
+      if (dbUser) {
+        authUser = dbUser;
+        memoryCache.set(cacheKey, authUser, 30);
+      }
+    }
+
+    if (authUser) {
+      if (authUser.accountStatus === 'SUSPENDED') {
+        sendError(res, 'Account is suspended.', 403, 'ACCOUNT_SUSPENDED');
+        return;
+      }
+      req.user = {
+        ...decoded,
+        role: authUser.role,
+        authorityApproved: authUser.authorityApproved,
+      } as AuthUserPayload & { authorityApproved: boolean };
+    } else {
+      req.user = decoded;
+    }
+
     next();
-  } catch (err) {
+  } catch {
     sendError(res, 'Invalid or expired authentication token.', 401, 'INVALID_TOKEN');
   }
 };

@@ -69,8 +69,26 @@ model User {
   ratnaLedger   RatnaLedger[]
   coupons       Coupon[]
   uploads       Upload[]
+  refreshTokens RefreshToken[]
 
   @@map("users")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  familyId     String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
 
 model Upload {
@@ -194,6 +212,7 @@ enum RatnaEvent {
   RESOLUTION_REJECTED_CORRECTLY
   REFERRAL_BONUS
   QUALITY_PHOTO
+  COUPON_REDEEMED
 }
 
 model RatnaLedger {
@@ -208,6 +227,7 @@ model RatnaLedger {
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   complaint   Complaint?  @relation(fields: [complaintId], references: [id])
 
+  @@unique([userId, event, complaintId])
   @@map("ratna_ledger")
 }
 

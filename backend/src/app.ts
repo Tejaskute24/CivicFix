@@ -74,6 +74,34 @@ app.get('/health', (req, res) => {
   });
 });
 
+app.get('/ready', async (req, res) => {
+  try {
+    const { prisma } = await import('./core/database/prisma');
+    await prisma.$queryRaw`SELECT 1`;
+    const postgis = await prisma.$queryRaw<Array<{ version: string }>>`
+      SELECT PostGIS_Version() AS version
+    `;
+    res.status(200).json({
+      status: 'ready',
+      db: 'ok',
+      postgis: postgis[0]?.version || 'unknown',
+      ai: {
+        configured: Boolean(env.GEMINI_API_KEY),
+        fallbacksSinceBoot: getAiFallbacksCount(),
+      },
+    });
+  } catch (err) {
+    res.status(503).json({
+      status: 'not_ready',
+      db: 'error',
+      ai: {
+        configured: Boolean(env.GEMINI_API_KEY),
+        fallbacksSinceBoot: getAiFallbacksCount(),
+      },
+    });
+  }
+});
+
 // 3. Mount Feature API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/user', globalApiLimiter, usersRoutes);

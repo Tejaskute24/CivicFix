@@ -22,6 +22,19 @@ vi.mock('../core/config/env', () => ({
   validateEnv: vi.fn(),
 }));
 
+vi.mock('../core/database/prisma', () => ({
+  prisma: {
+    user: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id: string } }) => {
+        if (where.id === 'a1') {
+          return { role: 'ADMIN', accountStatus: 'ACTIVE', authorityApproved: true };
+        }
+        return { role: 'CITIZEN', accountStatus: 'ACTIVE', authorityApproved: false };
+      }),
+    },
+  },
+}));
+
 const mockGenerateContent = vi.fn();
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
@@ -164,7 +177,7 @@ describe('Phase 1: Gemini (E6, H1, H2)', () => {
     });
 
     it('returns 403 for CITIZEN role', async () => {
-      const token = jwt.sign({ userId: 'u1', email: 'c@test.com', role: 'CITIZEN', type: 'access' }, secret);
+      const token = jwt.sign({ id: 'u1', email: 'c@test.com', role: 'CITIZEN', type: 'access' }, secret);
       const res = await request(app)
         .get('/api/ai/health')
         .set('Authorization', `Bearer ${token}`);
@@ -173,7 +186,7 @@ describe('Phase 1: Gemini (E6, H1, H2)', () => {
 
     it('returns 200 with real model name for ADMIN role', async () => {
       mockGenerateContent.mockResolvedValueOnce({ text: 'OK' });
-      const token = jwt.sign({ userId: 'a1', email: 'a@test.com', role: 'ADMIN', type: 'access' }, secret);
+      const token = jwt.sign({ id: 'a1', email: 'a@test.com', role: 'ADMIN', type: 'access' }, secret);
       const res = await request(app)
         .get('/api/ai/health')
         .set('Authorization', `Bearer ${token}`);

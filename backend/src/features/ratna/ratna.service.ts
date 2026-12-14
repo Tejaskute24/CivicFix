@@ -20,6 +20,7 @@ export const RATNA_REWARD_MAP: Record<RatnaEvent, number> = {
   RESOLUTION_REJECTED_CORRECTLY: 15,
   REFERRAL_BONUS: 25,
   QUALITY_PHOTO: 1,
+  COUPON_REDEEMED: 0,
 };
 
 export class RatnaService {
@@ -196,7 +197,7 @@ export class RatnaService {
         throw new Error('Insufficient Ratna balance to redeem this coupon.');
       }
 
-      return tx.coupon.create({
+      const createdCoupon = await tx.coupon.create({
         data: {
           userId,
           code,
@@ -206,6 +207,17 @@ export class RatnaService {
           expiresAt,
         },
       });
+
+      await tx.ratnaLedger.create({
+        data: {
+          userId,
+          event: 'COUPON_REDEEMED',
+          ratna: -item.cost,
+          note: `Redeemed ${partner} coupon (${code})`,
+        },
+      });
+
+      return createdCoupon;
     });
   }
 }
