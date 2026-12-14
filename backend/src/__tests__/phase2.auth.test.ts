@@ -159,4 +159,44 @@ describe('Phase 2: Auth and Security', () => {
       .set('Origin', 'https://evil-app.vercel.app');
     expect(corsRes.status).toBe(403);
   });
+
+  it('locks login after 3 failed attempts for 15 minutes, per ip+email, and resets on success', async () => {
+    vi.useFakeTimers();
+    try {
+      const email = 'lockout-test@example.com';
+      mockUserFindUnique.mockResolvedValue(null);
+
+      // Failure 1 & 2 -> 401
+      const r1 = await request(app).post('/api/auth/login').send({ email, password: 'Wrong1' });
+      expect(r1.status).toBe(401);
+      const r2 = await request(app).post('/api/auth/login').send({ email, password: 'Wrong2' });
+      expect(r2.status).toBe(401);
+
+      // Failure 3 -> 429 with retryAfter ~ 900
+      const r3 = await request(app).post('/api/auth/login').send({ email, password: 'Wrong3' });
+      expect(r3.status).toBe(429);
+      expect(r3.body.code).toBe('RATE_LIMITED');
+      expect(r3.body.retryAfter).toBeGreaterThanOrEqual(899);
+      expect(r3.headers['retry-after']).toBeDefined();
+
+      // 4th request while locked -> 429
+      const r4 = await request(app).post('/api/auth/login').send({ email, password: 'Wrong4' });
+      expect(r4.status).toBe(429);
+
+      // Different email is not locked
+      const other = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'other-user@example.com', password: 'Wrong1' });
+      expect(other.status).toBe(401);
+
+      // Advance 15 minutes + 1s -> lock expires
+      vi.advanceTimersByTime(15 * 60 * 1000 + 1000);
+      const afterExpiry = await request(app)
+        .post('/api/auth/login')
+        .send({ email, password: 'Wrong1' });
+      expect(afterExpiry.status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

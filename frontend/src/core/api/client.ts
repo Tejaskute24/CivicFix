@@ -135,6 +135,12 @@ api.interceptors.response.use(
       error.response?.data?.message ||
       error.message ||
       'An unexpected server error occurred';
-    return Promise.reject(new Error(errorMsg));
+    const err = new Error(errorMsg) as Error & { status?: number; retryAfter?: number };
+    err.status = error.response?.status;
+    const rawRetry = error.response?.data?.retryAfter ?? Number(error.response?.headers?.['retry-after']);
+    if (typeof rawRetry === 'number' && Number.isFinite(rawRetry)) {
+      err.retryAfter = rawRetry;
+    }
+    return Promise.reject(err);
   }
 );

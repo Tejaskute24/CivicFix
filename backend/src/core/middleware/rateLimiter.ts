@@ -1,6 +1,6 @@
 // src/core/middleware/rateLimiter.ts
 import rateLimit from 'express-rate-limit';
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 
 const createRateLimiter = (
   windowMs: number,
@@ -24,19 +24,80 @@ const createRateLimiter = (
   });
 };
 
-// 1. Auth Login: 3 failed attempts / 15 minutes, skips successful logins
-export const authLoginLimiter = createRateLimiter(
-  15 * 60 * 1000,
-  3,
-  'Too many failed login attempts. Please try again after 15 minutes.',
-  {
-    skipSuccessfulRequests: true,
-    keyGenerator: (req: Request) => {
-      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-      return `${req.ip}_${email}`;
-    },
+// 1. Auth Login: 3 failed attempts triggers an immediate 15-minute lockout
+const MAX_FAILS = 3;
+const LOCK_MS = 15 * 60 * 1000;
+
+interface LoginAttemptRecord {
+  fails: number;
+  lastFailAt: number;
+  lockedUntil: number;
+}
+
+const loginAttempts = new Map<string, LoginAttemptRecord>();
+
+const getLoginKey = (req: Request): string => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  return `${req.ip}_${email}`;
+};
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, rec] of loginAttempts.entries()) {
+    if (rec.lockedUntil <= now && now - rec.lastFailAt > LOCK_MS) {
+      loginAttempts.delete(key);
+    }
   }
-);
+}, 5 * 60 * 1000).unref();
+
+export const authLoginLimiter = (req: Request, res: Response, next: NextFunction): void => {
+  const key = getLoginKey(req);
+  const rec = loginAttempts.get(key);
+  const now = Date.now();
+
+  if (rec && rec.lockedUntil > now) {
+    const retryAfter = Math.ceil((rec.lockedUntil - now) / 1000);
+    const mins = Math.max(1, Math.ceil(retryAfter / 60));
+    res.setHeader('Retry-After', String(retryAfter));
+    res.status(429).json({
+      success: false,
+      error: `Too many failed login attempts. Try again in ${mins} minute(s).`,
+      code: 'RATE_LIMITED',
+      retryAfter,
+    });
+    return;
+  }
+
+  next();
+};
+
+export const recordLoginFailure = (req: Request): number | null => {
+  const key = getLoginKey(req);
+  const now = Date.now();
+  const existing = loginAttempts.get(key);
+
+  const rec: LoginAttemptRecord =
+    !existing || now - existing.lastFailAt > LOCK_MS
+      ? { fails: 0, lastFailAt: now, lockedUntil: 0 }
+      : existing;
+
+  rec.fails += 1;
+  rec.lastFailAt = now;
+
+  if (rec.fails >= MAX_FAILS) {
+    rec.lockedUntil = now + LOCK_MS;
+    rec.fails = 0;
+    loginAttempts.set(key, rec);
+    return Math.ceil(LOCK_MS / 1000);
+  }
+
+  loginAttempts.set(key, rec);
+  return null;
+};
+
+export const clearLoginFailures = (req: Request): void => {
+  loginAttempts.delete(getLoginKey(req));
+};
 
 // 2. Auth Register: 30 requests / 1 hour (account farming defense)
 export const authRegisterLimiter = createRateLimiter(

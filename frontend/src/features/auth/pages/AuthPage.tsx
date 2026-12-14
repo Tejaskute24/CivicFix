@@ -1,5 +1,5 @@
 // frontend/src/features/auth/pages/AuthPage.tsx
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../../../core/context/AuthContext';
 import type { Role } from '../../../core/types';
 import {
@@ -37,6 +37,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
   const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
+  const [lockSeconds, setLockSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    if (lockSeconds <= 0) return;
+    const id = setInterval(() => {
+      setLockSeconds((s) => (s > 1 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [lockSeconds > 0]);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -98,6 +107,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
       }
       onSuccess(authedUser);
     } catch (err: any) {
+      if (err?.status === 429 && err?.retryAfter) {
+        setLockSeconds(Number(err.retryAfter));
+      }
       setError(err.message || 'Authentication failed. Please check your credentials.');
     } finally {
       setLoading(false);
@@ -345,7 +357,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (isLogin && lockSeconds > 0)}
             className="btn-stitch-primary text-xs w-full py-3 shadow-green-500/25 mt-2"
           >
             {loading ? (
@@ -353,7 +365,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess }) => {
             ) : isLogin ? (
               <>
                 <LogIn className="w-4 h-4" />
-                <span>Sign In to CivicFix</span>
+                <span>
+                  {lockSeconds > 0
+                    ? `Locked — try again in ${Math.floor(lockSeconds / 60)}:${String(lockSeconds % 60).padStart(2, '0')}`
+                    : 'Sign In to CivicFix'}
+                </span>
               </>
             ) : (
               <>
