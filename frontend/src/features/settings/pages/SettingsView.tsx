@@ -1,6 +1,7 @@
 // frontend/src/features/settings/pages/SettingsView.tsx
 import React, { useState } from 'react';
 import { useAuth } from '../../../core/context/AuthContext';
+import { toast } from '../../../core/components/Toast';
 import { settingsService } from '../services/settingsService';
 import {
   User,
@@ -20,7 +21,7 @@ function getRatnaLabel(points: number): string {
 }
 
 export const SettingsView: React.FC = () => {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [firstName, setFirstName] = useState<string>(user?.name?.split(' ')[0] || 'Alex');
   const [lastName, setLastName] = useState<string>(user?.name?.split(' ')[1] || 'Rivera');
   const [email] = useState<string>(user?.email || 'alex.rivera@civicfix.org');
@@ -40,13 +41,13 @@ export const SettingsView: React.FC = () => {
       await settingsService.updateProfile({
         name: `${firstName} ${lastName}`.trim(),
         phone,
-        jurisdiction: ward,
+        ...(user?.role !== 'AUTHORITY' ? { jurisdiction: ward } : {}),
       });
+      await refreshUser();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
-    } catch {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save settings');
     } finally {
       setSaving(false);
     }
@@ -183,6 +184,8 @@ export const SettingsView: React.FC = () => {
                   type="text"
                   value={ward}
                   onChange={(e) => setWard(e.target.value)}
+                  readOnly={user?.role === 'AUTHORITY'}
+                  disabled={user?.role === 'AUTHORITY'}
                   className="w-full bg-slate-50 text-slate-900 text-xs rounded-xl px-3 py-2 border border-slate-200 outline-none focus:ring-2 focus:ring-green-500"
                 />
               </div>

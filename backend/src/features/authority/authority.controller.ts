@@ -129,6 +129,14 @@ export class AuthorityController {
       sendSuccess(res, result, 'Resolution verified and processed.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Resolution processing failed';
+      if (msg.toLowerCase().includes('not found')) {
+        sendError(res, msg, 404, 'NOT_FOUND');
+        return;
+      }
+      if (msg.toLowerCase().includes('already resolved') || msg.toLowerCase().includes('required')) {
+        sendError(res, msg, 400, 'RESOLUTION_INVALID');
+        return;
+      }
       sendError(res, msg, 500, 'RESOLUTION_FAILED');
     }
   }

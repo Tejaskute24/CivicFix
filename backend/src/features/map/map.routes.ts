@@ -1,7 +1,6 @@
 // src/features/map/map.routes.ts
 import { Router } from 'express';
 import { MapController } from './map.controller';
-import { authenticateToken } from '../../core/middleware/auth.middleware';
 
 const router = Router();
 
@@ -9,5 +8,6 @@ const router = Router();
 router.get('/complaints', MapController.getMapData);
 router.get('/geojson', MapController.getMapData); // alias — test prompt uses /geojson
 router.get('/summary', MapController.getMapSummary);
+router.get('/analytics', MapController.getPublicAnalytics);
 
 export default router;

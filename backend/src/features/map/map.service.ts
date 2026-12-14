@@ -42,7 +42,7 @@ export class MapService {
   }
 
   private static async fetchFromSupabaseRest<T>(endpoint: string): Promise<T | null> {
-    const supabaseUrl = process.env.SUPABASE_URL || 'https://erdlpouzfavahokwyjxy.supabase.co';
+    const supabaseUrl = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
     if (!key) {
       console.warn('[MapService] No Supabase key configured in environment variables.');

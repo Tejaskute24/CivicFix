@@ -35,8 +35,8 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
   const [category, setCategory] = useState<ComplaintCategory>('POTHOLE');
   const [description, setDescription] = useState<string>('');
   const [address, setAddress] = useState<string>('Central Ward, Bangalore');
-  const [lat, setLat] = useState<number>(12.9716);
-  const [lng, setLng] = useState<number>(77.5946);
+  const [lat, setLat] = useState<number>(19.076);
+  const [lng, setLng] = useState<number>(72.8777);
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -55,7 +55,8 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
           setPhotoUrl(uploadRes.data.url);
         }
       } catch {
-        setPhotoUrl('https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=800');
+        toast.error('Photo upload failed. Please try again.');
+        setPhotoUrl('');
       } finally {
         setUploadingPhoto(false);
       }

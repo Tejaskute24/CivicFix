@@ -24,6 +24,8 @@ export class AdminService {
           name: true,
           phone: true,
           role: true,
+          authorityApproved: true,
+          accountStatus: true,
           isFlagged: true,
           flagReason: true,
           jurisdiction: true,
@@ -56,10 +58,10 @@ export class AdminService {
       data.status === 'ACTIVE'
         ? null
         : data.status === 'UNDER_REVIEW'
-        ? data.reason || 'Flagged by admin as UNDER_REVIEW'
-        : data.status === 'SUSPENDED'
-        ? data.reason || 'Suspended by admin'
-        : data.flagReason;
+          ? data.reason || 'Flagged by admin as UNDER_REVIEW'
+          : data.status === 'SUSPENDED'
+            ? data.reason || 'Suspended by admin'
+            : data.flagReason;
 
     const updated = await prisma.user.update({
       where: { id: userId },

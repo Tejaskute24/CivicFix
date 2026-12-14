@@ -16,13 +16,23 @@ export const adminService = {
     return res.data;
   },
 
+  approveOfficer: async (id: string) => {
+    const res = await api.post<ApiResponse<User>>(`/admin/users/${id}/approve`);
+    return res.data;
+  },
+
+  rejectOfficer: async (id: string) => {
+    const res = await api.post<ApiResponse<User>>(`/admin/users/${id}/reject`);
+    return res.data;
+  },
+
   getAnalytics: async () => {
     const res = await api.get<ApiResponse<any>>('/admin/analytics');
     return res.data;
   },
 
   getSpamLogs: async () => {
-    const res = await api.get<ApiResponse<any[]>>('/admin/spam-logs');
+    const res = await api.get<ApiResponse<any[]>>('/admin/spam');
     return res.data;
   },
 

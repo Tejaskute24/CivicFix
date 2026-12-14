@@ -38,7 +38,7 @@ export const AISimilarityViewer: React.FC<AISimilarityViewerProps> = ({
           </div>
           <div>
             <h3 className="font-bold text-sm text-white">Multimodal AI Repair Auditor</h3>
-            <p className="text-[11px] text-slate-400">Gemini 2.0 Flash Visual Similarity Analysis</p>
+            <p className="text-[11px] text-slate-400">Gemini 3.8 Flash Visual Similarity Analysis</p>
           </div>
         </div>
 

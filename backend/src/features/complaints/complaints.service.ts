@@ -5,6 +5,7 @@ import { CreateComplaintInput, ConfirmResolutionInput } from './complaints.schem
 import { sha256 } from '../../core/utils/hash';
 import { SpamService } from '../admin/spam.service';
 import { ClusteringService } from '../clustering/clustering.service';
+import { PriorityService } from '../clustering/priority.service';
 import { NotificationService } from '../admin/notification.service';
 import { RatnaService } from '../ratna/ratna.service';
 import { RatnaEvent } from '@prisma/client';
@@ -249,6 +250,11 @@ export class ComplaintsService {
     }
 
     MapService.invalidateCache();
+
+    if (complaint.clusterId) {
+      await ClusteringService.syncClusterStatus(complaint.clusterId);
+      await PriorityService.recalculate(complaint.clusterId);
+    }
 
     return updated;
   }

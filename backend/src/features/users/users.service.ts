@@ -12,6 +12,8 @@ export class UsersService {
         name: true,
         phone: true,
         role: true,
+        authorityApproved: true,
+        accountStatus: true,
         jurisdiction: true,
         isFlagged: true,
         ratnaTotal: true,
@@ -27,11 +29,19 @@ export class UsersService {
   }
 
   public static async updateProfile(userId: string, data: UpdateProfileInput) {
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
         ...(data.name ? { name: data.name } : {}),
         ...(data.phone ? { phone: data.phone } : {}),
+        ...(data.jurisdiction !== undefined && existing?.role !== 'AUTHORITY'
+          ? { jurisdiction: data.jurisdiction }
+          : {}),
       },
       select: {
         id: true,
@@ -39,6 +49,8 @@ export class UsersService {
         name: true,
         phone: true,
         role: true,
+        authorityApproved: true,
+        accountStatus: true,
         jurisdiction: true,
         updatedAt: true,
       },

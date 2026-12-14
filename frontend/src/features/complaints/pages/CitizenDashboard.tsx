@@ -235,7 +235,7 @@ export const CitizenDashboard: React.FC<CitizenDashboardProps> = ({
                           {comp.status}
                         </span>
 
-                        {comp.status === 'RESOLVED' && (
+                        {comp.status === 'UNDER_REVIEW' && Boolean(comp.resolution) && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-800 text-[10px] font-black rounded-full border border-amber-200">
                             ✦ +10 Ratna Earned
                           </span>
@@ -258,7 +258,7 @@ export const CitizenDashboard: React.FC<CitizenDashboardProps> = ({
                   </div>
 
                   <div className="flex items-center gap-3 w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
-                    {comp.status === 'RESOLVED' && (
+                    {comp.status === 'UNDER_REVIEW' && Boolean(comp.resolution) && (
                       <button
                         onClick={(e) => handleOpenConfirm(e, comp)}
                         className="btn-stitch-primary text-xs w-full md:w-auto"

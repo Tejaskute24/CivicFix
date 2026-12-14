@@ -293,7 +293,7 @@ export const AuthorityTriage: React.FC = () => {
                     <option value="UNDER_REVIEW">UNDER REVIEW</option>
                     <option value="ASSIGNED">ASSIGNED</option>
                     <option value="IN_PROGRESS">IN PROGRESS</option>
-                    <option value="RESOLVED">RESOLVED</option>
+                    <option value="RESOLVED" disabled>RESOLVED</option>
                     <option value="REJECTED">REJECTED</option>
                   </select>
 
@@ -311,6 +311,8 @@ export const AuthorityTriage: React.FC = () => {
                   <button
                     onClick={() => {
                       setSelectedComplaint(comp);
+                      setAfterPhotoUrl('');
+                      setResolveNotes('');
                       setShowResolveModal(true);
                     }}
                     className="btn-stitch-primary text-xs py-1.5 px-3 shadow-green-500/20"

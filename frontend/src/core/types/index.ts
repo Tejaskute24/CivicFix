@@ -29,6 +29,8 @@ export interface User {
   name: string;
   phone?: string | null;
   role: Role;
+  authorityApproved?: boolean;
+  accountStatus?: 'ACTIVE' | 'UNDER_REVIEW' | 'SUSPENDED';
   isFlagged: boolean;
   flagReason?: string | null;
   jurisdiction?: string | null;

@@ -41,6 +41,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({
 
   const resolution = currentComplaint.resolution;
   const isResolved = currentComplaint.status === 'RESOLVED';
+  const isAwaitingConfirmation =
+    currentComplaint.status === 'UNDER_REVIEW' && Boolean(currentComplaint.resolution);
   const assignedOfficer = currentComplaint.assignments?.[0]?.assignedTo;
   const isAssigned =
     Boolean(assignedOfficer) ||
@@ -188,27 +190,27 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({
               {/* Step 5: Resolved */}
               <div className="relative flex items-start gap-4">
                 <div className={`absolute -left-6 top-0.5 w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-sm ${
-                  isResolved ? 'bg-green-600 text-white animate-pulse' : 'bg-slate-200 text-slate-400'
+                  isAwaitingConfirmation ? 'bg-amber-500 text-white animate-pulse' : isResolved ? 'bg-green-600 text-white' : 'bg-slate-200 text-slate-400'
                 }`}>
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
                     <span>Resolved</span>
-                    {isResolved && (
+                    {isAwaitingConfirmation && (
                       <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] rounded-md font-bold">
                         Pending Citizen Validation
                       </span>
                     )}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    {isResolved ? 'Technician marked repair complete. Awaiting sign-off.' : 'Pending repair'}
+                    {isAwaitingConfirmation ? 'Technician marked repair complete. Awaiting sign-off.' : isResolved ? 'Repair confirmed and closed.' : 'Pending repair'}
                   </div>
                 </div>
               </div>
             </div>
 
-            {isResolved && (
+            {isAwaitingConfirmation && (
               <div className="pt-4 border-t border-slate-100">
                 <button
                   onClick={() => setShowConfirmModal(true)}

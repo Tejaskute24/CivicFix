@@ -44,7 +44,12 @@ export const RatnaView: React.FC = () => {
     try {
       const [statsRes, boardRes] = await Promise.all([
         ratnaService.getMyStats().catch(() => null),
-        ratnaService.getLeaderboard({ scope: leaderboardScope }).catch(() => null),
+        ratnaService
+          .getLeaderboard({
+            scope: leaderboardScope,
+            ward: leaderboardScope === 'ward' ? user?.jurisdiction || undefined : undefined,
+          })
+          .catch(() => null),
       ]);
 
       if (statsRes?.data) setStats(statsRes.data);
@@ -58,7 +63,7 @@ export const RatnaView: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [leaderboardScope]);
+  }, [leaderboardScope, user?.jurisdiction]);
 
   const handleRedeem = async (item: (typeof REWARD_CATALOG)[0]) => {
     if ((stats?.total ?? 0) < item.cost) {

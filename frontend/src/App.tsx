@@ -134,7 +134,25 @@ export const AppContent: React.FC = () => {
           )
         )}
 
-        {activeTab === 'authority' && <AuthorityTriage />}
+        {activeTab === 'authority' &&
+          (user?.role === 'AUTHORITY' && !user.authorityApproved ? (
+            <div className="max-w-lg mx-auto mt-12 bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm space-y-4">
+              <h2 className="text-xl font-bold text-[#0d2d52]">Waiting for Admin Approval</h2>
+              <p className="text-sm text-slate-600">
+                Your authority officer account has been created and is pending administrator approval.
+                You will gain access to the Triage Queue once an admin approves your account.
+              </p>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="px-5 py-2.5 rounded-full bg-[#0d2d52] text-white text-xs font-semibold hover:bg-[#091f3a] transition"
+              >
+                Logout
+              </button>
+            </div>
+          ) : (
+            <AuthorityTriage />
+          ))}
 
         {activeTab === 'analytics' && <CityAnalyticsView />}
 
