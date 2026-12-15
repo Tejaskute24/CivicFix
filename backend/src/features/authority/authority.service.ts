@@ -8,6 +8,7 @@ import {
 import { AIService } from '../ai/ai.service';
 import { NotificationService } from '../admin/notification.service';
 import { RatnaService } from '../ratna/ratna.service';
+import { AppError } from '../../core/errors/AppError';
 import { MapService } from '../map/map.service';
 import { PriorityService } from '../clustering/priority.service';
 import { ClusteringService } from '../clustering/clustering.service';
@@ -55,6 +56,7 @@ export class AuthorityService {
     const skip = (page - 1) * limit;
 
     const where = {
+      isSpamHeld: false,
       status: filters.status
         ? filters.status
         : { notIn: [ComplaintStatus.RESOLVED, ComplaintStatus.REJECTED] as ComplaintStatus[] },
@@ -105,7 +107,11 @@ export class AuthorityService {
     });
 
     if (!complaint) {
-      throw new Error('Complaint not found.');
+      throw new AppError('Complaint not found.', 404, 'NOT_FOUND');
+    }
+
+    if (complaint.isSpamHeld) {
+      throw new AppError('Complaint is held for admin spam review.', 409, 'SPAM_HELD');
     }
 
     if (!ALLOWED_AUTHORITY_TRANSITIONS[complaint.status]?.includes(data.status)) {
@@ -157,11 +163,15 @@ export class AuthorityService {
     const assignment = await prisma.$transaction(async (tx) => {
       const current = await tx.complaint.findUnique({
         where: { id: complaintId },
-        select: { status: true, clusterId: true },
+        select: { status: true, clusterId: true, isSpamHeld: true },
       });
 
       if (!current) {
-        throw new Error('Complaint not found.');
+        throw new AppError('Complaint not found.', 404, 'NOT_FOUND');
+      }
+
+      if (current.isSpamHeld) {
+        throw new AppError('Complaint is held for admin spam review.', 409, 'SPAM_HELD');
       }
 
       if (current.status === ComplaintStatus.RESOLVED || current.status === ComplaintStatus.REJECTED) {
@@ -236,7 +246,11 @@ export class AuthorityService {
     });
 
     if (!complaint) {
-      throw new Error('Complaint not found.');
+      throw new AppError('Complaint not found.', 404, 'NOT_FOUND');
+    }
+
+    if (complaint.isSpamHeld) {
+      throw new AppError('Complaint is held for admin spam review.', 409, 'SPAM_HELD');
     }
 
     if (complaint.status === ComplaintStatus.RESOLVED || complaint.status === ComplaintStatus.REJECTED) {

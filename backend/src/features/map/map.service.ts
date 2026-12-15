@@ -82,6 +82,7 @@ export class MapService {
       const complaints = await prisma.complaint.findMany({
         where: {
           status: { notIn: EXCLUDED },
+          isSpamHeld: false,
         },
         include: {
           cluster: {
