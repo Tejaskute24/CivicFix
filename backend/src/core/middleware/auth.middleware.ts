@@ -14,6 +14,10 @@ interface CachedAuthUser {
   authorityApproved: boolean;
 }
 
+export function invalidateAuthUser(userId: string): void {
+  memoryCache.del(`authuser:${userId}`);
+}
+
 export const authenticateToken = async (
   req: Request,
   res: Response,
@@ -47,19 +51,21 @@ export const authenticateToken = async (
       }
     }
 
-    if (authUser) {
-      if (authUser.accountStatus === 'SUSPENDED') {
-        sendError(res, 'Account is suspended.', 403, 'ACCOUNT_SUSPENDED');
-        return;
-      }
-      req.user = {
-        ...decoded,
-        role: authUser.role,
-        authorityApproved: authUser.authorityApproved,
-      } as AuthUserPayload & { authorityApproved: boolean };
-    } else {
-      req.user = decoded;
+    if (!authUser) {
+      sendError(res, 'Invalid or expired authentication token.', 401, 'INVALID_TOKEN');
+      return;
     }
+
+    if (authUser.accountStatus === 'SUSPENDED') {
+      sendError(res, 'Account is suspended.', 403, 'ACCOUNT_SUSPENDED');
+      return;
+    }
+
+    req.user = {
+      ...decoded,
+      role: authUser.role,
+      authorityApproved: authUser.authorityApproved,
+    } as AuthUserPayload & { authorityApproved: boolean };
 
     next();
   } catch {

@@ -18,7 +18,7 @@ export class AuthService {
       throw new Error('An account with this email address already exists.');
     }
 
-    const hashedPassword = await bcrypt.hash(data.password, 10);
+    const hashedPassword = await bcrypt.hash(data.password, 12);
 
     const user = await prisma.user.create({
       data: {
@@ -64,6 +64,10 @@ export class AuthService {
     });
 
     if (!user) {
+      await bcrypt.compare(
+        data.password,
+        '$2b$12$C6UzMDM.H6dfI/f/IKcEeO6V5b6F6f6f6f6f6f6f6f6f6f6f6f6f6'
+      );
       throw new Error('Invalid email or password.');
     }
 

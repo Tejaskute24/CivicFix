@@ -125,6 +125,11 @@ describe('Phase 2: Auth and Security', () => {
   });
 
   it('E5: citizen cannot read another citizen complaint or emails in /clusters/:id', async () => {
+    mockUserFindUnique.mockResolvedValueOnce({
+      role: 'CITIZEN',
+      accountStatus: 'ACTIVE',
+      authorityApproved: false,
+    });
     const citizenToken = jwt.sign(
       { id: 'c1', email: 'c1@test.com', role: 'CITIZEN', type: 'access' },
       env.JWT_SECRET
