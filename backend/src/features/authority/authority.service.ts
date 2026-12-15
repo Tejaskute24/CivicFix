@@ -119,10 +119,14 @@ export class AuthorityService {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const comp = await tx.complaint.update({
-        where: { id: complaintId },
+      const updated = await tx.complaint.updateMany({
+        where: { id: complaintId, status: complaint.status },
         data: { status: data.status },
       });
+      if (updated.count === 0) {
+        throw new AppError('Complaint status was modified concurrently.', 409, 'CONFLICT');
+      }
+      const comp = await tx.complaint.findUnique({ where: { id: complaintId } });
 
       await tx.statusHistory.create({
         data: {

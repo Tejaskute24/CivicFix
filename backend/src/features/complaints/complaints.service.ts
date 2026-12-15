@@ -73,21 +73,21 @@ export class ComplaintsService {
     const matchedClusterId = isSpamHeld
       ? null
       : await ClusteringService.findMatchingCluster({
-          lat: data.lat,
-          lng: data.lng,
-          photoUrl: data.photoUrl,
-          category: data.category,
-        });
+        lat: data.lat,
+        lng: data.lng,
+        photoUrl: data.photoUrl,
+        category: data.category,
+      });
 
     // 3. Atomic transaction: attach/create cluster, create complaint, sync count & priority
     const complaint = await prisma.$transaction(async (tx) => {
       const clusterResult = isSpamHeld
         ? { clusterId: null as string | null, isSeed: false }
         : await ClusteringService.attachOrCreate(
-            tx,
-            { lat: data.lat, lng: data.lng, category: data.category },
-            matchedClusterId
-          );
+          tx,
+          { lat: data.lat, lng: data.lng, category: data.category },
+          matchedClusterId
+        );
 
       const created = await tx.complaint.create({
         data: {
@@ -261,11 +261,15 @@ export class ComplaintsService {
         });
       }
 
-      // 2. Update complaint status
-      const updatedComp = await tx.complaint.update({
-        where: { id: complaintId },
+      // 2. Conditional update to prevent double-confirmation race
+      const updatedCount = await tx.complaint.updateMany({
+        where: { id: complaintId, status: ComplaintStatus.UNDER_REVIEW },
         data: { status: newStatus },
       });
+      if (updatedCount.count === 0) {
+        throw new Error('Resolution has already been confirmed or is not awaiting confirmation.');
+      }
+      const updatedComp = await tx.complaint.findUnique({ where: { id: complaintId } });
 
       // 3. Append to status audit trail
       await tx.statusHistory.create({
