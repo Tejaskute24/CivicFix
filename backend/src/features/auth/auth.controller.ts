@@ -7,21 +7,27 @@ import { recordLoginFailure, clearLoginFailures } from '../../core/middleware/ra
 
 const REFRESH_COOKIE_NAME = 'civicfix_refresh_token';
 
+const getRefreshCookieOptions = () => ({
+  httpOnly: true,
+  secure: env.NODE_ENV === 'production',
+  // Cross-site Vercel -> Render requires 'none' in prod; moving under one registrable domain would allow 'lax'/'strict'
+  sameSite: (env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
+  path: '/api/auth',
+});
+
 export class AuthController {
   public static async register(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await AuthService.register(req.body);
 
       res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
-        httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+        ...getRefreshCookieOptions(),
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
       sendSuccess(
         res,
-        { user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken },
+        { user: result.user, accessToken: result.accessToken },
         'User registered successfully.',
         201
       );
@@ -37,15 +43,13 @@ export class AuthController {
       clearLoginFailures(req);
 
       res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
-        httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+        ...getRefreshCookieOptions(),
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
 
       sendSuccess(
         res,
-        { user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken },
+        { user: result.user, accessToken: result.accessToken },
         'Logged in successfully.'
       );
     } catch (err: unknown) {
@@ -68,15 +72,23 @@ export class AuthController {
 
   public static async refresh(req: Request, res: Response, next: NextFunction) {
     try {
-      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
       if (!refreshToken) {
         sendError(res, 'Missing refresh token.', 401, 'UNAUTHORIZED');
         return;
       }
 
-      const { accessToken } = await AuthService.refreshAccessToken(refreshToken);
+      const { accessToken, refreshToken: newRefreshToken } =
+        await AuthService.refreshAccessToken(refreshToken);
+
+      res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, {
+        ...getRefreshCookieOptions(),
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
       sendSuccess(res, { accessToken }, 'Access token refreshed.');
     } catch (err: unknown) {
+      res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions());
       const message = err instanceof Error ? err.message : 'Token refresh failed';
       sendError(res, message, 401, 'REFRESH_FAILED');
     }
@@ -84,12 +96,26 @@ export class AuthController {
 
   public static async logout(req: Request, res: Response, next: NextFunction) {
     try {
-      res.clearCookie(REFRESH_COOKIE_NAME, {
-        httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
-      });
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+      if (refreshToken) {
+        await AuthService.revokeByToken(refreshToken);
+      }
+      res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions());
       sendSuccess(res, null, 'Logged out successfully.');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async logoutAll(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        sendError(res, 'Unauthorized', 401, 'UNAUTHORIZED');
+        return;
+      }
+      await AuthService.revokeAllForUser(req.user.id);
+      res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions());
+      sendSuccess(res, null, 'Logged out from all sessions.');
     } catch (err) {
       next(err);
     }

@@ -2,10 +2,24 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
-const { mockUserFindUnique, mockComplaintFindUnique, mockClusterFindUnique } = vi.hoisted(() => ({
+const {
+  mockUserFindUnique,
+  mockComplaintFindUnique,
+  mockClusterFindUnique,
+  mockRefreshFindUnique,
+  mockRefreshUpdate,
+  mockRefreshUpdateMany,
+  mockRefreshCreate,
+  mockTransaction,
+} = vi.hoisted(() => ({
   mockUserFindUnique: vi.fn(),
   mockComplaintFindUnique: vi.fn(),
   mockClusterFindUnique: vi.fn(),
+  mockRefreshFindUnique: vi.fn(),
+  mockRefreshUpdate: vi.fn(),
+  mockRefreshUpdateMany: vi.fn(),
+  mockRefreshCreate: vi.fn(),
+  mockTransaction: vi.fn(),
 }));
 
 vi.mock('../core/config/env', () => ({
@@ -33,7 +47,13 @@ vi.mock('../core/database/prisma', () => ({
     user: { findUnique: mockUserFindUnique },
     complaint: { findUnique: mockComplaintFindUnique },
     complaintCluster: { findUnique: mockClusterFindUnique },
-    complaintClusterMock: {},
+    refreshToken: {
+      findUnique: mockRefreshFindUnique,
+      update: mockRefreshUpdate,
+      updateMany: mockRefreshUpdateMany,
+      create: mockRefreshCreate,
+    },
+    $transaction: mockTransaction,
   },
 }));
 
@@ -71,7 +91,7 @@ describe('Phase 2: Auth and Security', () => {
     expect(refreshRes.status).toBe(401);
 
     const refreshToken = jwt.sign(
-      { id: 'u1', email: 'u1@test.com', role: 'CITIZEN', type: 'refresh' },
+      { id: 'u1', email: 'u1@test.com', role: 'CITIZEN', type: 'refresh', jti: 'jti-1' },
       env.JWT_REFRESH_SECRET
     );
     const protectedRes = await request(app)
@@ -79,11 +99,29 @@ describe('Phase 2: Auth and Security', () => {
       .set('Authorization', `Bearer ${refreshToken}`);
     expect(protectedRes.status).toBe(401);
 
-    mockUserFindUnique.mockResolvedValueOnce({ id: 'u1', email: 'u1@test.com', role: 'ADMIN' });
+    const crypto = await import('crypto');
+    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    mockRefreshFindUnique.mockResolvedValueOnce({
+      id: 'jti-1',
+      userId: 'u1',
+      familyId: 'fam-1',
+      tokenHash,
+      expiresAt: new Date(Date.now() + 60_000),
+      revokedAt: null,
+      replacedById: null,
+    });
+    mockUserFindUnique.mockResolvedValueOnce({
+      id: 'u1',
+      email: 'u1@test.com',
+      role: 'ADMIN',
+      accountStatus: 'ACTIVE',
+    });
+    mockTransaction.mockResolvedValueOnce([{}, {}]);
     const refreshed = await AuthService.refreshAccessToken(refreshToken);
     const decoded = jwt.verify(refreshed.accessToken, env.JWT_SECRET) as { role: string; type: string };
     expect(decoded.role).toBe('ADMIN');
     expect(decoded.type).toBe('access');
+    expect(refreshed.refreshToken).toBeDefined();
   });
 
   it('E5: citizen cannot read another citizen complaint or emails in /clusters/:id', async () => {

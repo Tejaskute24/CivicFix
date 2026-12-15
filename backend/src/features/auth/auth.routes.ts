@@ -24,7 +24,8 @@ router.post(
 
 router.post('/refresh', AuthController.refresh);
 
-router.post('/logout', authenticateToken, AuthController.logout);
-router.delete('/logout', authenticateToken, AuthController.logout); // kept for REST purists
+router.post('/logout', AuthController.logout);
+router.delete('/logout', AuthController.logout); // kept for REST purists
+router.post('/logout-all', authenticateToken, AuthController.logoutAll);
 
 export default router;

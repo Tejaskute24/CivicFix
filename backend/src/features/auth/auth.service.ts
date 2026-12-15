@@ -1,10 +1,12 @@
 // src/features/auth/auth.service.ts
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../core/database/prisma';
 import { env } from '../../core/config/env';
 import { RegisterInput, LoginInput } from './auth.schema';
 import { AuthUserPayload } from '../../core/types';
+import { AppError } from '../../core/errors/AppError';
 
 export class AuthService {
   public static async register(data: RegisterInput) {
@@ -41,7 +43,7 @@ export class AuthService {
       },
     });
 
-    const tokens = this.generateTokens({
+    const tokens = await this.issueTokens({
       id: user.id,
       email: user.email,
       role: user.role,
@@ -78,7 +80,7 @@ export class AuthService {
       // Still allow login, but inform that account is subject to review
     }
 
-    const tokens = this.generateTokens({
+    const tokens = await this.issueTokens({
       id: user.id,
       email: user.email,
       role: user.role,
@@ -99,33 +101,126 @@ export class AuthService {
     };
   }
 
+  public static async issueTokens(payload: AuthUserPayload, familyId?: string) {
+    const jti = crypto.randomUUID();
+    const fam = familyId || crypto.randomUUID();
+    const accessToken = jwt.sign({ ...payload, type: 'access' }, env.JWT_SECRET, {
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+    });
+    const refreshToken = jwt.sign(
+      { ...payload, type: 'refresh', jti },
+      env.JWT_REFRESH_SECRET,
+      { expiresIn: env.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
+    );
+    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await prisma.refreshToken.create({
+      data: {
+        id: jti,
+        userId: payload.id,
+        familyId: fam,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    return { accessToken, refreshToken };
+  }
+
   public static async refreshAccessToken(refreshToken: string) {
+    let decoded: AuthUserPayload & { type?: string; jti?: string };
     try {
-      const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as AuthUserPayload & {
+      decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as AuthUserPayload & {
         type?: string;
+        jti?: string;
       };
-      if (decoded.type !== 'refresh') {
-        throw new Error('Invalid token type.');
-      }
-
-      const user = await prisma.user.findUnique({
-        where: { id: decoded.id },
-        select: { id: true, email: true, role: true, accountStatus: true },
-      });
-
-      if (!user || user.accountStatus === 'SUSPENDED') {
-        throw new Error('User no longer exists or is suspended.');
-      }
-
-      const accessToken = jwt.sign(
-        { id: user.id, email: user.email, role: user.role, type: 'access' },
-        env.JWT_SECRET,
-        { expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
-      );
-      return { accessToken };
     } catch {
-      throw new Error('Refresh token is invalid or expired.');
+      throw new AppError('Refresh token is invalid or expired.', 401, 'INVALID_REFRESH_TOKEN');
     }
+
+    if (decoded.type !== 'refresh' || !decoded.jti) {
+      throw new AppError('Invalid token type.', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    const row = await prisma.refreshToken.findUnique({ where: { id: decoded.jti } });
+    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+
+    if (!row || row.tokenHash !== tokenHash || row.expiresAt < new Date()) {
+      throw new AppError('Refresh token is invalid or expired.', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    if (row.revokedAt || row.replacedById) {
+      await prisma.refreshToken.updateMany({
+        where: { familyId: row.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw new AppError('Refresh token reuse detected.', 401, 'TOKEN_REUSE');
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, email: true, role: true, accountStatus: true },
+    });
+
+    if (!user || user.accountStatus === 'SUSPENDED') {
+      throw new AppError('User no longer exists or is suspended.', 403, 'ACCOUNT_SUSPENDED');
+    }
+
+    const newJti = crypto.randomUUID();
+    const accessToken = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, type: 'access' },
+      env.JWT_SECRET,
+      { expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
+    );
+    const newRefreshToken = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, type: 'refresh', jti: newJti },
+      env.JWT_REFRESH_SECRET,
+      { expiresIn: env.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
+    );
+    const newHash = crypto.createHash('sha256').update(newRefreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await prisma.$transaction([
+      prisma.refreshToken.update({
+        where: { id: row.id },
+        data: { revokedAt: new Date(), replacedById: newJti },
+      }),
+      prisma.refreshToken.create({
+        data: {
+          id: newJti,
+          userId: user.id,
+          familyId: row.familyId,
+          tokenHash: newHash,
+          expiresAt,
+        },
+      }),
+    ]);
+
+    return { accessToken, refreshToken: newRefreshToken };
+  }
+
+  public static async revokeByToken(refreshToken: string) {
+    try {
+      const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as { jti?: string };
+      if (!decoded.jti) return;
+      const row = await prisma.refreshToken.findUnique({ where: { id: decoded.jti } });
+      if (row) {
+        await prisma.refreshToken.updateMany({
+          where: { familyId: row.familyId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+    } catch {
+      // Ignore invalid/expired token on logout
+    }
+  }
+
+  public static async revokeAllForUser(userId: string) {
+    await prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
   }
 
   public static generateTokens(payload: AuthUserPayload) {
