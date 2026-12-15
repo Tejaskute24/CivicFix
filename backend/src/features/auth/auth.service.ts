@@ -130,10 +130,14 @@ export class AuthService {
         },
       });
     } catch (err: unknown) {
-      const prismaErr = err as { code?: string };
+      const prismaErr = err as { code?: string; meta?: unknown; message?: string };
       if (prismaErr?.code === 'P2021') {
-        console.error('[AuthService] Missing table public.refresh_tokens (P2021). Run prisma migrate deploy.');
-        throw new AppError('Authentication service temporarily unavailable.', 500, 'AUTH_STORAGE_ERROR', false);
+        console.error('[AuthService] Missing table public.refresh_tokens:', {
+          code: prismaErr.code,
+          meta: prismaErr.meta,
+          message: prismaErr.message,
+        });
+        throw new AppError('Authentication service temporarily unavailable.', 503, 'AUTH_STORAGE_ERROR', true);
       }
       throw err;
     }

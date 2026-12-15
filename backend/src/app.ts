@@ -102,6 +102,23 @@ app.get('/ready', async (req, res) => {
   }
 });
 
+app.get('/api/health', async (req, res) => {
+  try {
+    const { prisma } = await import('./core/database/prisma');
+    await prisma.$queryRaw`SELECT 1`;
+    const reg = await prisma.$queryRaw<Array<{ refresh_tokens: string | null }>>`
+      SELECT to_regclass('public.refresh_tokens')::text AS refresh_tokens
+    `;
+    res.status(200).json({
+      status: 'ok',
+      db: 'ok',
+      refresh_tokens: reg[0]?.refresh_tokens ?? null,
+    });
+  } catch {
+    res.status(503).json({ status: 'error', db: 'error', refresh_tokens: null });
+  }
+});
+
 // 3. Mount Feature API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/user', globalApiLimiter, usersRoutes);

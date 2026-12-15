@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AuthService } from './auth.service';
 import { sendSuccess, sendError } from '../../core/utils/response';
 import { env } from '../../core/config/env';
+import { AppError } from '../../core/errors/AppError';
 import { recordLoginFailure, clearLoginFailures } from '../../core/middleware/rateLimiter';
 
 const REFRESH_COOKIE_NAME = 'civicfix_refresh_token';
@@ -53,6 +54,10 @@ export class AuthController {
         'Logged in successfully.'
       );
     } catch (err: unknown) {
+      if (err instanceof AppError) {
+        next(err);
+        return;
+      }
       const retryAfter = recordLoginFailure(req);
       if (retryAfter !== null) {
         const mins = Math.max(1, Math.ceil(retryAfter / 60));
