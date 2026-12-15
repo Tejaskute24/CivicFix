@@ -119,15 +119,24 @@ export class AuthService {
     const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    await prisma.refreshToken.create({
-      data: {
-        id: jti,
-        userId: payload.id,
-        familyId: fam,
-        tokenHash,
-        expiresAt,
-      },
-    });
+    try {
+      await prisma.refreshToken.create({
+        data: {
+          id: jti,
+          userId: payload.id,
+          familyId: fam,
+          tokenHash,
+          expiresAt,
+        },
+      });
+    } catch (err: unknown) {
+      const prismaErr = err as { code?: string };
+      if (prismaErr?.code === 'P2021') {
+        console.error('[AuthService] Missing table public.refresh_tokens (P2021). Run prisma migrate deploy.');
+        throw new AppError('Authentication service temporarily unavailable.', 500, 'AUTH_STORAGE_ERROR', false);
+      }
+      throw err;
+    }
 
     return { accessToken, refreshToken };
   }
