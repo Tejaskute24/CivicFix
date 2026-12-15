@@ -33,10 +33,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (user) {
-      refreshUser();
-    }
-  }, [activeTab]);
+    let lastRefresh = 0;
+    const onFocus = () => {
+      if (!user) return;
+      const now = Date.now();
+      if (now - lastRefresh >= 60_000) {
+        lastRefresh = now;
+        refreshUser();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [user, refreshUser]);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY >= 16);

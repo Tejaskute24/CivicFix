@@ -27,57 +27,59 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
+    const onExpired = () => clearSession();
+    window.addEventListener('civicfix:session-expired', onExpired);
+    return () => window.removeEventListener('civicfix:session-expired', onExpired);
+  }, []);
+
+  useEffect(() => {
     const initAuth = async () => {
       const token = getAccessToken();
 
-      // If no token exists, attempt a silent refresh first in case refresh cookie/storage exists
       if (!token) {
         try {
           await authService.refreshToken();
-        } catch {
-          // No active session
-          setUser(null);
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('civicfix_user');
+        } catch (err: any) {
+          if (err?.status === 401 || err?.status === 403) {
+            clearSession();
           }
           setLoading(false);
           return;
         }
       }
 
-      try {
-        const res = await authService.getMe();
-        if (res.data) {
-          setUser(res.data);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('civicfix_user', JSON.stringify(res.data));
-          }
-        }
-      } catch {
-        // Access token might be expired, attempt refresh
+      const maxRetries = 3;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-          const refreshRes = await authService.refreshToken();
-          if (refreshRes.data?.accessToken) {
-            const retryRes = await authService.getMe();
-            if (retryRes.data) {
-              setUser(retryRes.data);
-              if (typeof window !== 'undefined') {
-                localStorage.setItem('civicfix_user', JSON.stringify(retryRes.data));
-              }
-              return;
+          const res = await authService.getMe();
+          if (res.data) {
+            setUser(res.data);
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('civicfix_user', JSON.stringify(res.data));
             }
           }
-        } catch {
-          // Refresh also failed
+          setLoading(false);
+          return;
+        } catch (err: any) {
+          if (err?.status === 401 || err?.status === 403) {
+            clearSession();
+            setLoading(false);
+            return;
+          }
+          if (attempt < maxRetries) {
+            await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+          }
         }
-        setAccessToken(null);
-        setUser(null);
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('civicfix_user');
-        }
-      } finally {
-        setLoading(false);
       }
+
+      // Network/5xx persisted: keep cached user if present instead of logging out
+      try {
+        const saved = typeof window !== 'undefined' ? localStorage.getItem('civicfix_user') : null;
+        if (saved) setUser(JSON.parse(saved));
+      } catch {
+        // ignore
+      }
+      setLoading(false);
     };
 
     initAuth();

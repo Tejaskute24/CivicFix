@@ -1,6 +1,7 @@
 // frontend/src/App.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './core/context/AuthContext';
+import { complaintsService } from './features/complaints/services/complaintsService';
 import { Navbar } from './core/components/Navbar';
 import { LandingPage } from './features/home/pages/LandingPage';
 import { AuthPage } from './features/auth/pages/AuthPage';
@@ -18,33 +19,104 @@ import type { Complaint, User } from './core/types';
 import { ErrorBoundary } from './core/components/ErrorBoundary';
 import { Toaster } from './core/components/Toast';
 
+const PROTECTED_TABS = ['report', 'citizen', 'authority', 'admin', 'settings', 'ratna', 'detail'];
+
+function parseHash(): { tab: string; detailId: string | null } {
+  if (typeof window === 'undefined') return { tab: 'landing', detailId: null };
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  if (!raw) return { tab: 'landing', detailId: null };
+  if (raw.startsWith('detail/')) {
+    const id = raw.slice('detail/'.length).trim();
+    return { tab: 'detail', detailId: id || null };
+  }
+  return { tab: raw, detailId: null };
+}
+
 export const AppContent: React.FC = () => {
-  const { user, loading } = useAuth();
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    return (typeof window !== 'undefined' ? localStorage.getItem('civicfix_active_tab') : null) || 'landing';
-  });
-  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const { user, loading, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState<string>(() => parseHash().tab);
+  const [detailId, setDetailId] = useState<string | null>(() => parseHash().detailId);
+  const [pendingTab, setPendingTab] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? sessionStorage.getItem('civicfix_pending_tab') : null
+  );
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
 
-  const handleNavigate = (tab: string) => {
-    // Protected tabs require user login
-    const protectedTabs = ['report', 'citizen', 'authority', 'admin', 'settings', 'ratna'];
-    if (protectedTabs.includes(tab) && !user) {
-      setPendingTab(tab);
-      setActiveTab('auth');
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('civicfix_active_tab', 'auth');
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseHash();
+      setActiveTab(parsed.tab);
+      setDetailId(parsed.detailId);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const pushHash = useCallback((tab: string, id?: string | null) => {
+    if (typeof window === 'undefined') return;
+    const nextHash = tab === 'detail' && id ? `#/detail/${id}` : `#/${tab}`;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash);
+    }
+  }, []);
+
+  const handleNavigate = useCallback(
+    (tab: string) => {
+      if (PROTECTED_TABS.includes(tab) && !user) {
+        setPendingTab(tab);
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('civicfix_pending_tab', tab);
+        }
+        pushHash('auth');
+        setActiveTab('auth');
+        return;
       }
-      return;
+      pushHash(tab);
+      setActiveTab(tab);
+    },
+    [user, pushHash]
+  );
+
+  // Post-load route guard
+  useEffect(() => {
+    if (loading) return;
+    if (!user && PROTECTED_TABS.includes(activeTab)) {
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('civicfix_pending_tab', activeTab);
+      }
+      setPendingTab(activeTab);
+      pushHash('auth');
+      setActiveTab('auth');
+    } else if (user && activeTab === 'auth') {
+      const roleHome =
+        user.role === 'ADMIN' ? 'admin' : user.role === 'AUTHORITY' ? 'authority' : 'citizen';
+      const target = pendingTab || roleHome;
+      setPendingTab(null);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('civicfix_pending_tab');
+      }
+      pushHash(target);
+      setActiveTab(target);
     }
-    setActiveTab(tab);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('civicfix_active_tab', tab);
-    }
-  };
+  }, [loading, user, activeTab, pendingTab, pushHash]);
+
+  // Refetch complaint detail on refresh
+  useEffect(() => {
+    if (loading || !user || activeTab !== 'detail' || !detailId) return;
+    if (selectedComplaint?.id === detailId) return;
+    complaintsService
+      .getComplaintById(detailId)
+      .then((res) => {
+        if (res.data) setSelectedComplaint(res.data);
+      })
+      .catch(() => {
+        // Handled by UI if not found
+      });
+  }, [loading, user, activeTab, detailId, selectedComplaint]);
 
   const handleInspectComplaint = (comp: Complaint) => {
     setSelectedComplaint(comp);
+    setDetailId(comp.id);
+    pushHash('detail', comp.id);
     setActiveTab('detail');
   };
 
@@ -124,7 +196,9 @@ export const AppContent: React.FC = () => {
           selectedComplaint ? (
             <ComplaintDetailView
               complaint={selectedComplaint}
-              onBack={() => handleNavigate('citizen')}
+              onBack={() =>
+                window.history.length > 1 ? window.history.back() : handleNavigate('landing')
+              }
             />
           ) : (
             <CitizenDashboard

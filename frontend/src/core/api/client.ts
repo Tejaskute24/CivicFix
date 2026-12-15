@@ -124,6 +124,7 @@ api.interceptors.response.use(
         setRefreshToken(null);
         if (typeof window !== 'undefined') {
           localStorage.removeItem('civicfix_user');
+          window.dispatchEvent(new CustomEvent('civicfix:session-expired'));
         }
       } finally {
         isRefreshing = false;

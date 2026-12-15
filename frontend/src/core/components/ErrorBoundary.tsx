@@ -40,6 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               onClick={() => {
                 this.setState({ hasError: false, error: null });
+                window.location.hash = '#/landing';
                 window.location.reload();
               }}
               className="btn-stitch-primary text-xs w-full shadow-green-500/20"
