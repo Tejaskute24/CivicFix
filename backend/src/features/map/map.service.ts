@@ -21,9 +21,9 @@ export interface GeoJSONFeature {
     category: string;
     status: string;
     isNearSensitive: boolean;
-    description: string;
+    description?: string;
     photoUrl: string;
-    address: string | null;
+    address?: string | null;
   };
 }
 
@@ -101,7 +101,7 @@ export class MapService {
         type: 'Feature',
         geometry: {
           type: 'Point',
-          coordinates: [c.lng, c.lat],
+          coordinates: [Number(c.lng.toFixed(4)), Number(c.lat.toFixed(4))],
         },
         properties: {
           id: c.id,
@@ -111,9 +111,7 @@ export class MapService {
           category: c.category,
           status: c.status,
           isNearSensitive: Boolean(c.cluster?.isNearSensitive),
-          description: c.description,
           photoUrl: c.photoUrl,
-          address: c.address,
         },
       }));
 
