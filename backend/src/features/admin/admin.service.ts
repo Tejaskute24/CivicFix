@@ -48,6 +48,15 @@ export class AdminService {
   }
 
   public static async updateUser(userId: string, data: UpdateUserInput & { status?: 'ACTIVE' | 'UNDER_REVIEW' | 'SUSPENDED'; reason?: string }) {
+    if ((data.role && data.role !== 'ADMIN') || data.status === 'SUSPENDED') {
+      const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+      if (target?.role === 'ADMIN') {
+        const adminCount = await prisma.user.count({ where: { role: 'ADMIN', accountStatus: 'ACTIVE' } });
+        if (adminCount <= 1) {
+          throw new Error('Cannot demote or suspend the last active admin.');
+        }
+      }
+    }
     const isFlagged =
       data.status === 'UNDER_REVIEW'
         ? true
