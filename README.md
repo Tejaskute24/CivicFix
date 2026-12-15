@@ -281,6 +281,7 @@ All responses return standard envelopes:
 - **Strict Schema Filtering**: All mutating payloads are validated with Zod `.strict()` to reject unauthorized or rogue injected fields.
 - **Token Hygiene**: Short-lived (15m) access tokens live in memory; long-lived (7d) refresh tokens are sealed in `httpOnly`, `SameSite` cookies.
 - **Zero Secrets in Code**: Environment validator fails fast at boot when `NODE_ENV=production` and any required credential is missing; `.env` is permanently excluded from Git.
+- **Database Access**: Never expose the Supabase anon key for these tables; all access goes through the API.
 
 ---
 

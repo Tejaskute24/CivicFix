@@ -1,0 +1,23 @@
+-- Enable Row Level Security on all public tables
+ALTER TABLE IF EXISTS "users" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "refresh_tokens" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "uploads" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "complaint_clusters" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "complaints" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "complaint_assignments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "resolution_verifications" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "status_history" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "sensitive_locations" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "ratna_ledger" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS "coupons" ENABLE ROW LEVEL SECURITY;
+
+-- Revoke direct PostgREST access from anon and authenticated roles when present (Supabase)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated;
+  END IF;
+END $$;
