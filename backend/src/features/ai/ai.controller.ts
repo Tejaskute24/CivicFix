@@ -4,6 +4,7 @@ import { AIService } from './ai.service';
 import { sendSuccess, sendError } from '../../core/utils/response';
 import { getGeminiClient, isAllowedCloudinaryImageUrl } from '../../core/external/gemini';
 import { env } from '../../core/config/env';
+import { prisma } from '../../core/database/prisma';
 
 export class AIController {
   public static async compareImages(req: Request, res: Response, next: NextFunction) {
@@ -32,6 +33,15 @@ export class AIController {
         return;
       }
 
+      const [u1, u2] = await Promise.all([
+        prisma.upload.findUnique({ where: { url: beforePhotoUrl }, select: { id: true } }),
+        prisma.upload.findUnique({ where: { url: afterPhotoUrl }, select: { id: true } }),
+      ]);
+      if (!u1 || !u2) {
+        sendError(res, 'Image URLs must reference uploaded files.', 400, 'UNKNOWN_UPLOAD');
+        return;
+      }
+
       const result = await AIService.compareImages(beforePhotoUrl, afterPhotoUrl);
       sendSuccess(res, { ...result, similarityScore: result.similarity }, 'Image comparison evaluation completed.');
     } catch (err: unknown) {
@@ -57,6 +67,15 @@ export class AIController {
           400,
           'INVALID_IMAGE_URL'
         );
+        return;
+      }
+
+      const upload = await prisma.upload.findUnique({
+        where: { url: photoUrl },
+        select: { userId: true },
+      });
+      if (!upload || (req.user?.role === 'CITIZEN' && upload.userId !== req.user.id)) {
+        sendError(res, 'Image URL must reference your uploaded file.', 400, 'UNKNOWN_UPLOAD');
         return;
       }
 
