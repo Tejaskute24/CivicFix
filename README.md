@@ -225,8 +225,9 @@ All responses return standard envelopes:
 ### Authentication (`/api/auth`)
 - `POST /register` — Register account (Rate limit: 30/hr)
 - `POST /login` — Login user, sets httpOnly refresh cookie (Rate limit: 50/15min, `skipSuccessfulRequests: true`, composite IP+email key, `trust proxy: 1` enabled)
-- `POST /refresh` — Refresh access token via cookie
-- `DELETE /logout` — Invalidate session and clear cookie
+- `POST /refresh` — Refresh access token via httpOnly cookie (with token rotation & reuse detection)
+- `POST /logout` — Revoke refresh token family and clear cookie (works without access token)
+- `POST /logout-all` — Revoke all refresh tokens for the authenticated user
 
 ### User Profile (`/api/user`)
 - `GET /me` — Current user profile
@@ -264,7 +265,9 @@ All responses return standard envelopes:
 - `POST /api/admin/users/:id/approve` — Approve a pending authority officer
 - `POST /api/admin/users/:id/reject` — Reject a pending authority officer
 - `GET /api/admin/analytics` — Admin resolution rates, category distribution, average priority score
-- `GET /api/admin/spam` — View flagged accounts with spam detection logs
+- `GET /api/admin/spam` — View flagged accounts with spam-held complaints
+- `POST /api/admin/complaints/:id/release` — Release a spam-held complaint back to `SUBMITTED`
+- `POST /api/admin/complaints/:id/reject-spam` — Reject a spam-held complaint
 - `POST /api/admin/recalculate-priorities` — Recalculate priority scores for open clusters
 - `GET /api/ratna/leaderboard` — Citywide or ward-scoped Ratna leaderboard
 - `GET /api/ratna/me` — Current user's Ratna stats, tier, ledger, and coupons
@@ -279,7 +282,8 @@ All responses return standard envelopes:
 - **Reverse-Proxy Aware Rate Limiting**: `app.set('trust proxy', 1)` correctly parses real client IPs behind cloud load balancers (Render, Vercel, AWS ALB).
 - **Graceful Rate Limiting**: Public and authenticated endpoints enforce rate limits returning standard JSON `429` with `Retry-After` headers; `POST /api/auth/login` specifically uses `skipSuccessfulRequests: true` and a composite `IP + email` key.
 - **Strict Schema Filtering**: All mutating payloads are validated with Zod `.strict()` to reject unauthorized or rogue injected fields.
-- **Token Hygiene**: Short-lived (15m) access tokens live in memory; long-lived (7d) refresh tokens are sealed in `httpOnly`, `SameSite` cookies.
+- **Token Hygiene**: Short-lived (15m) access tokens live in memory only (never `localStorage`); long-lived (7d) rotating refresh tokens are sealed in `httpOnly` cookies with reuse detection.
+- **Testing**: Run `cd backend && npm test` for unit tests; start `docker compose -f docker-compose.test.yml up -d` for local PostGIS integration testing.
 - **Zero Secrets in Code**: Environment validator fails fast at boot when `NODE_ENV=production` and any required credential is missing; `.env` is permanently excluded from Git.
 - **Database Access**: Never expose the Supabase anon key for these tables; all access goes through the API.
 
