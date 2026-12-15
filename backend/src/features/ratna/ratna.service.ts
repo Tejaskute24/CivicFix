@@ -96,11 +96,9 @@ export class RatnaService {
       orderBy: { ratnaTotal: 'desc' },
       take: limit,
       select: {
-        id: true,
         name: true,
         ratnaTotal: true,
-        jurisdiction: true,
-        createdAt: true,
+        ...(scope === 'ward' ? { jurisdiction: true } : {}),
         _count: { select: { complaints: true } },
       },
     });
