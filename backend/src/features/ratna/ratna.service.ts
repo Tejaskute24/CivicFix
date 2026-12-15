@@ -54,6 +54,17 @@ export class RatnaService {
         }
       }
 
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const todayAgg = await prisma.ratnaLedger.aggregate({
+        where: { userId, createdAt: { gte: startOfDay }, ratna: { gt: 0 } },
+        _sum: { ratna: true },
+      });
+      const earnedToday = todayAgg._sum.ratna ?? 0;
+      if (earnedToday + amount > 50) {
+        return 0;
+      }
+
       await prisma.$transaction([
         prisma.ratnaLedger.create({
           data: {
