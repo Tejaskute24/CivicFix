@@ -62,8 +62,10 @@ export class AuthorityController {
         const openComplaints = await prisma.complaint.findMany({
           where: {
             clusterId: req.body.clusterId,
+            isSpamHeld: false,
             status: { notIn: [ComplaintStatus.RESOLVED, ComplaintStatus.REJECTED] },
           },
+          take: 200,
           select: { id: true },
         });
         if (openComplaints.length === 0) {
@@ -107,13 +109,32 @@ export class AuthorityController {
         return;
       }
 
-      let id = req.params.id;
+      const id = req.params.id;
       if (!id && req.body.clusterId) {
-        const cluster = await prisma.complaintCluster.findUnique({
-          where: { id: req.body.clusterId },
-          include: { complaints: { take: 1, select: { id: true } } },
+        const openComplaints = await prisma.complaint.findMany({
+          where: {
+            clusterId: req.body.clusterId,
+            isSpamHeld: false,
+            status: { notIn: [ComplaintStatus.RESOLVED, ComplaintStatus.REJECTED] },
+          },
+          take: 200,
+          select: { id: true },
         });
-        id = cluster?.complaints[0]?.id || req.body.clusterId;
+        if (openComplaints.length === 0) {
+          sendError(res, 'No open complaints found in this cluster.', 404, 'NOT_FOUND');
+          return;
+        }
+        const afterPhotoUrl = req.body.afterPhotoUrl || req.body.afterImageUrl;
+        const results = await Promise.all(
+          openComplaints.map((c) =>
+            AuthorityService.resolveComplaint(c.id, req.user!.id, {
+              ...req.body,
+              afterPhotoUrl,
+            })
+          )
+        );
+        sendSuccess(res, results[0], 'Cluster resolution verified and processed.');
+        return;
       }
 
       if (!id) {
