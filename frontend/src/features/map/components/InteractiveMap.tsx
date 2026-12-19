@@ -81,7 +81,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       mapInstanceRef.current = map;
     }
 
+    // Re-measure whenever the container size changes (flex layout settling, window resize)
+    const container = mapContainerRef.current;
+    const map = mapInstanceRef.current;
+    const ro = new ResizeObserver(() => map?.invalidateSize());
+    ro.observe(container);
+    const t = setTimeout(() => map?.invalidateSize(), 100);
+
     return () => {
+      ro.disconnect();
+      clearTimeout(t);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -91,11 +100,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   }, []);
 
   // Re-pan map when center or zoom prop changes
+  const centerLat = center[0];
+  const centerLng = center[1];
   useEffect(() => {
     if (mapInstanceRef.current) {
-      mapInstanceRef.current.setView(center, zoom);
+      mapInstanceRef.current.setView([centerLat, centerLng], zoom);
     }
-  }, [center, zoom]);
+  }, [centerLat, centerLng, zoom]);
 
   // 2. Update Map Layers whenever data changes
   useEffect(() => {

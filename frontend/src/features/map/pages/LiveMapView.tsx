@@ -301,7 +301,7 @@ export const LiveMapView: FC<LiveMapViewProps> = ({ onSelectComplaint }) => {
       </div>
 
       {/* Right Interactive Map Canvas */}
-      <div className="flex-1 relative h-full">
+      <div className="flex-1 relative h-full min-w-0">
         <InteractiveMap
           geoJsonData={{
             type: 'FeatureCollection',
