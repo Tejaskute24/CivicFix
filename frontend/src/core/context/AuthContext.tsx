@@ -32,6 +32,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('civicfix:session-expired', onExpired);
   }, []);
 
+  // Back/forward cache restores a stale logged-in page: re-check the session
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
   useEffect(() => {
     const initAuth = async () => {
       const token = getAccessToken();
@@ -136,12 +145,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    // Clear local session immediately so Back/refresh can never show a logged-in UI
+    clearSession();
     try {
       await authService.logout();
     } catch {
       // ignore
     }
-    clearSession();
   };
 
   const refreshUser = async () => {
